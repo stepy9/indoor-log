@@ -247,13 +247,13 @@ export function bodyBetween(a, b, t, { chain, hung }) {
       }
       // A hand or a foot that stays (nearly) put in both poses, or rests on the floor in both and slides a little
       // along it, is kept on its way there: the elbow or the knee found from the bones' lengths, bent the way the
-      // pose that bends it more does.
+      // pose that bends it more does. A pose marked slide keeps them on the floor however far they go (hands walked out).
       const moved = Math.hypot(pa[2][0] - pb[2][0], pa[2][1] - pb[2][1]);
       // (A limb straight in both poses swings straight instead, as a leg walked aside lying down.)
       const straightness = (limb) => Math.abs(((limb[2][0] - limb[0][0]) * (limb[1][1] - limb[0][1]) - (limb[2][1] - limb[0][1]) * (limb[1][0] - limb[0][0])) / ((Math.hypot(limb[1][0] - limb[0][0], limb[1][1] - limb[0][1]) * Math.hypot(limb[2][0] - limb[0][0], limb[2][1] - limb[0][1])) || 1));
       const straight = straightness(pa) < 0.06 && straightness(pb) < 0.06;
       const onFloor = floor && !straight && pa[2][1] >= 140 && pb[2][1] >= 140 && Math.abs(pa[2][1] - pb[2][1]) < 6;
-      if (moved < 6 || (onFloor && moved < 24)) {
+      if (moved < 6 || (onFloor && (moved < 24 || a.body.slide || b.body.slide))) {
         const limb = reach(pa, pb, t, start);
         [out[names[0]], out[names[1]]] = [limb[1], limb[2]];
         out[names[2]] = hung(pa[2], pa[3], pb[2], pb[3], limb[2], t);
@@ -329,7 +329,7 @@ export function bodyFromLines(view, { facing = false } = {}) {
     const leg = sides(pose.legs.length, farLegs, "legs");
     // The trunk's half width: from the side its depth; facing us its breadth.
     const [chestHalf, hipHalf, waistHalf] = facing ? [13, 10, 9] : [10, 8.5, 8];
-    const body = { scale, nose: mix(pose.head, pose.neck, -0.25), ...(facing ? {} : { profile: true }), ...(view.key === "top" ? { above: true } : {}) };
+    const body = { scale, nose: mix(pose.head, pose.neck, -0.25), ...(facing ? {} : { profile: true }), ...(view.key === "top" ? { above: true } : {}), ...(pose.slide ? { slide: true } : {}) };
     for (const [side, sign] of [["l", 1], ["r", -1]]) {
       // Facing us, a limb drawn from its own root apart from the trunk's line (an arm from its shoulder, a leg from its
       // hip) keeps that root as the side's shoulder or hip.

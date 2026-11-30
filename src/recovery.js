@@ -279,12 +279,13 @@ export const exercises = {
   },
   legSwings: {
     seconds: 20, sides: 2, wall: 34,
-    // A hand on the wall, the near leg swinging forward and back like a pendulum, the arrow both ways under it.
+    // A hand on the wall, the near leg swinging straight (the knee not bent) forward and back like a pendulum from the
+    // hip, as long as the standing leg; the arrow both ways under it.
     far: { legs: [0] },
-    arrows: [{ d: "M76,122 A38,38 0 0 0 144,122", both: true }],
+    arrows: [{ d: "M73,135 A52,52 0 0 0 136,143", both: true }],
     poses: [
-      { ...standing, arms: [[[110, 42], [80, 48], [44, 50]]], legs: [standing.legs[0], [[110, 98], [86, 118], [64, 128]]], feet: [[96, 147], [54, 119]] },
-      { ...standing, arms: [[[110, 42], [80, 48], [44, 50]]], legs: [standing.legs[0], [[110, 98], [134, 118], [156, 128]]], feet: [[96, 147], [163, 139]] },
+      { ...standing, arms: [[[110, 42], [80, 48], [44, 50]]], legs: [standing.legs[0], [[110, 98], [93, 115], [76, 132]]], feet: [[96, 147], [66, 122]] },
+      { ...standing, arms: [[[110, 42], [80, 48], [44, 50]]], legs: [standing.legs[0], [[110, 98], [122, 119], [134, 140]]], feet: [[96, 147], [122, 147]] },
     ],
     focus: ["leg1"],
   },

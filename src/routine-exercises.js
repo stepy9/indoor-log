@@ -61,26 +61,31 @@ function lungeReach() {
 // 9.18 Seated, hands behind, the knees wide: both knees fall to one side, the hips turning, and the free arm reaches
 // forward over them.
 function hipSwitch() {
-  const k = kit(0.85);
-  const hip = [130, 140];
-  const up = k.trunk(hip, -72, { neck: -100 });
-  const legs = [k.leg(hip, -140, 112), k.leg(hip, -135, 110)];
-  const a = pose(up, [k.arm(up.shoulder, 70, 80), k.arm(up.shoulder, 62, 76)], legs, [k.toe(legs[0], 180), k.toe(legs[1], 180)]);
-  // The knees down to the mat, the trunk turning forward over them, an arm reaching ahead.
-  const turn = k.trunk(hip, -105, { neck: -150 });
-  const down = [k.leg(hip, 172, 0), k.leg(hip, 176, -4)];
-  const b = pose(turn, [k.arm(turn.shoulder, -170, -175), k.arm(turn.shoulder, 70, 80)], down, [k.toe(down[0], 0), k.toe(down[1], 0)]);
+  // From the front, seated on the mat with the hands on it behind the hips: the knees up and wide, the feet out
+  // beyond the shoulders.
+  const a = {
+    trunk: [[110, 136], [110, 108], [110, 80]], neck: [110, 68], head: [110, 56],
+    arms: [[[98, 82], [90, 110], [84, 138]], [[122, 82], [130, 110], [136, 138]]],
+    legs: [[[102, 136], [76, 108], [62, 144]], [[118, 136], [144, 108], [158, 144]]], feet: [[56, 148], [164, 148]],
+  };
+  // Both knees fallen to our left onto the mat, the near one out and the far one in after it, the feet where they
+  // were; the trunk turning after them, one hand still behind and the other reaching across over the knees.
+  const b = {
+    trunk: [[112, 136], [106, 108], [100, 80]], neck: [96, 68], head: [92, 56],
+    arms: [[[88, 82], [82, 110], [78, 138]], [[112, 84], [88, 100], [62, 112]]],
+    legs: [[[102, 138], [62, 142], [64, 146]], [[118, 136], [98, 142], [152, 146]]], feet: [[58, 148], [160, 148]],
+  };
   // From above, head up and the feet down: the knees up and apart, then both fallen to one side, the trunk turning
   // after them and the arm reaching across.
   const top = {
     key: "top",
     blocks: [{ x: 30, y: 6, width: 160, height: 158, rx: 10 }],
     poses: [
-      { trunk: [[110, 96], [110, 82], [110, 68]], neck: [110, 58], head: [110, 46], arms: [[[98, 70], [88, 50], [84, 30]], [[122, 70], [132, 50], [136, 30]]], legs: [[[103, 98], [76, 124], [94, 150]], [[117, 98], [144, 124], [126, 150]]] },
+      { trunk: [[110, 96], [110, 82], [110, 68]], neck: [110, 58], head: [110, 46], arms: [[[98, 70], [88, 50], [84, 30]], [[122, 70], [132, 50], [136, 30]]], legs: [[[103, 98], [80, 124], [72, 150]], [[117, 98], [140, 124], [148, 150]]] },
       { trunk: [[110, 96], [104, 84], [100, 70]], neck: [96, 60], head: [92, 48], arms: [[[88, 70], [80, 50], [84, 30]], [[112, 72], [92, 98], [70, 118]]], legs: [[[103, 98], [64, 108], [72, 142]], [[117, 98], [90, 124], [102, 154]]] },
     ],
   };
-  return { poses: [a, b], far: { arms: [1], legs: [0] }, focus: ["thigh1"], more: [top] };
+  return { view: "front", poses: [a, b], focus: ["thigh0", "thigh1"], more: [top] };
 }
 
 // 9.19 Sitting with the legs long, hands beside the hips, then the hips up into a table: head, trunk and thighs in line.
@@ -814,7 +819,7 @@ function hipCircles() {
 }
 // Folded over the legs, the hands on the floor, then walked out to a plank and back.
 function inchworm() {
-  const a = { trunk: [[176, 80], [150, 92], [134, 118]], neck: [128, 126], head: [122, 134], arms: [[[134, 118], [130, 132], [128, 146]]], legs: [[[176, 80], [172, 114], [186, 146]], [[176, 80], [176, 114], [188, 146]]], feet: [[198, 147], [200, 147]] };
+  const a = { slide: true, trunk: [[176, 80], [150, 92], [134, 118]], neck: [128, 126], head: [122, 134], arms: [[[134, 118], [130, 132], [128, 146]]], legs: [[[176, 80], [172, 114], [186, 146]], [[176, 80], [176, 114], [188, 146]]], feet: [[198, 147], [200, 147]] };
   const b = { trunk: [[150, 124], [110, 120], [70, 114]], neck: [58, 112], head: [46, 110], arms: [[[70, 114], [68, 130], [66, 146]]], legs: [[[150, 124], [168, 135], [186, 146]], [[150, 124], [170, 136], [188, 146]]], feet: [[198, 147], [200, 147]] };
   return { poses: [a, b], far: { legs: [1] }, focus: ["trunk", "arm0"] };
 }
