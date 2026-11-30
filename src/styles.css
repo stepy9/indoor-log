@@ -1745,6 +1745,9 @@ input.is-invalid[aria-invalid="true"], input.is-invalid[aria-invalid="true"]:foc
 .suggest-open:hover { background: var(--surface-2); }
 .suggest-open .workout-profile { max-width: none; }
 .diary-plan-text > .workout-profile { max-width: 220px; }
+.workout-link { color: inherit; text-decoration: none; }
+.workout-link::after { content: " ↗"; color: var(--muted); font-size: 0.85em; }
+.workout-link:hover, .workout-link:focus-visible { text-decoration: underline; }
 .plan-guide { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; max-width: 360px; font-variant-numeric: tabular-nums; }
 .training-today-title + .workout-profile { max-width: 360px; height: 8px; }
 

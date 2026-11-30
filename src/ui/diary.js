@@ -9,7 +9,8 @@ import { saveDefaults, savedDefaults } from "./preferences.js";
 import { byId, dayFormat, displayNumber, formatDuration, sportLabel, t, zone } from "./context.js";
 import { kindLabel } from "./library.js";
 import { steadyGuide, trainingPlan, zoneGroups } from "./fitness.js";
-import { bodyHistory, bodyToday, enterBodyValue, ownPlans, settingsFor } from "./settings.js";
+import { bodyHistory, bodyToday, enterBodyValue, kinomapIds, ownPlans, settingsFor } from "./settings.js";
+import { kinomapLink } from "../training.js";
 import { workoutProfile } from "./workouts.js";
 import { hrvDays, hrvOn } from "../hrv.js";
 import { shortSleepHours, sleepParts } from "../sleep.js";
@@ -146,6 +147,16 @@ export function plannedSteps(plan, sport, type) {
   return own?.length ? own : type === "intervals" ? plannedIntervalSteps(plan) : null;
 }
 
+// The name of a planned day in short, a link to its Kinomap workout when that has an id.
+export function plannedName(plan, sport, type, text) {
+  const name = plan.kinomap?.[type];
+  const id = name ? kinomapIds(sport)[name] : null;
+  if (!id) return Object.assign(document.createElement("span"), { textContent: text });
+  const link = Object.assign(document.createElement("a"), { href: kinomapLink(id), target: "_blank", rel: "noopener", className: "workout-link", textContent: text });
+  link.addEventListener("click", (event) => event.stopPropagation());
+  return link;
+}
+
 // A planned day's guidance shown in full, as the tooltip's rows: a dot in the part's colour, the label, the value.
 export function plannedGuide(plan, sport, type) {
   const tip = plannedTip(plan, sport, type, "");
@@ -201,7 +212,7 @@ export function drawPlanCard(card, result, { scores = null, withNextStep = false
       const short = item.status === "planned" && !excuse ? plannedShort(plan, item.type) : null;
       const cellText = Object.assign(document.createElement("span"), { className: "diary-plan-text" });
       if (short) {
-        cellText.append(Object.assign(document.createElement("span"), { textContent: swapped ? `⇄ ${short}` : short }));
+        cellText.append(plannedName(plan, sport, item.type, swapped ? `⇄ ${short}` : short));
         const steps = plannedSteps(plan, sport, item.type);
         if (steps?.length) cellText.append(workoutProfile(steps));
         const tip = plannedTip(plan, sport, item.type, short);

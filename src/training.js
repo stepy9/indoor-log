@@ -415,6 +415,27 @@ export const defaultKinomapPlans = {
   },
 };
 
+// The workouts' ids in Kinomap, by name, for a link to each; a saved id takes the place of these.
+export const defaultKinomapIds = {
+  rowing: {
+    "FTP test 5 min": "86969", "FTP test 20 min": "86970", "Intervaly 2x2 min": "88445", "Intervaly 3x2 min": "88444", "Intervaly 4x2 min": "86981",
+    "Intervaly 5x2 min": "86982", "Intervaly 6x2 min": "86983", "Intervaly 7x2 min": "86984", "Intervaly 8x2 min": "86985", "Pyramida 1-2-3-2-1 min": "86988",
+    "Progrese 30 min": "86989", "Technika tempo záběrů 20 min": "86991", "Minimální jízda 10 min": "86992",
+  },
+};
+
+// A Kinomap workout's id from what was typed: the id itself, or a link to it (Kinomap's page or the creator's);
+// "" for nothing typed, null for neither.
+export function kinomapIdFrom(text) {
+  const value = String(text ?? "").trim();
+  if (!value) return "";
+  if (/^\d+$/.test(value)) return value;
+  return value.match(/kinomap\.com\/.*?workout\/(?:create\/)?(\d+)/i)?.[1] ?? null;
+}
+
+// The page of a Kinomap workout.
+export const kinomapLink = (id) => `https://www.kinomap.com/en-us/browse/workout/${id}`;
+
 // Workouts made for the plan after a sport's list may have been saved: added to a saved list when missing, before
 // its first interval workout, with their steps and notes (a saved one of the name kept).
 export const addedKinomapWorkouts = { rowing: ["Intervaly 2x2 min", "Intervaly 3x2 min"] };

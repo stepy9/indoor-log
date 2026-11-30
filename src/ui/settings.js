@@ -21,7 +21,7 @@ import { formatDay, parseDay, todayKey } from "../dates.js";
 import { parseKinomapPlan, setCalorieProfile } from "../core.js";
 import { checkNumber, checkText, markField } from "./validate.js";
 import { planPrefLimits, restAfterLongDefault } from "../plan.js";
-import { defaultKinomapNotes, defaultKinomapPlans, defaultKinomapWorkouts, planForName, stepsFromSegments, withAddedWorkouts } from "../training.js";
+import { defaultKinomapIds, defaultKinomapNotes, defaultKinomapPlans, defaultKinomapWorkouts, planForName, stepsFromSegments, withAddedWorkouts } from "../training.js";
 import { editWorkoutOnShow, workoutList } from "./workouts.js";
 import { withTip } from "./info.js";
 import { bodyStatus } from "../reminders.js";
@@ -928,14 +928,19 @@ function kinomapBlock(sport) {
       const saved = prefs.kinomapWorkouts;
       const notes = prefs.kinomapNotes ?? defaultKinomapNotes[sport] ?? {};
       const own = saved ? withAddedWorkouts(sport, saved, ownPlans(sport, prefs), notes) : { names: defaultKinomapWorkouts[sport] ?? [], plans: ownPlans(sport, prefs), notes };
-      return workoutList(own.names, own.plans, own.notes, ({ names, plans, notes: written }) => {
+      return workoutList(own.names, own.plans, own.notes, kinomapIds(sport, prefs), ({ names, plans, notes: written, ids }) => {
         // Kept in prefs too, as the other fields write theirs over them.
-        Object.assign(prefs, { kinomapWorkouts: names, kinomapPlans: plans, kinomapNotes: written });
-        writePlan({ kinomapWorkouts: names, kinomapPlans: plans, kinomapNotes: written });
+        Object.assign(prefs, { kinomapWorkouts: names, kinomapPlans: plans, kinomapNotes: written, kinomapIds: ids });
+        writePlan({ kinomapWorkouts: names, kinomapPlans: plans, kinomapNotes: written, kinomapIds: ids });
       });
     })(),
   );
   return block;
+}
+
+// The sport's workouts' Kinomap ids by name: the ones made for the plan, then the ones saved ("" a removed one).
+export function kinomapIds(sport, prefs = savedSport(sport).plan ?? {}) {
+  return Object.fromEntries(Object.entries({ ...defaultKinomapIds[sport], ...prefs.kinomapIds }).filter(([, id]) => id));
 }
 
 // The sport's workouts' steps by name; steps kept as plan text by an earlier version read into steps.

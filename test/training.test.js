@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { withAddedWorkouts, adherenceShare, dayStreak, defaultKinomapWorkouts, ftpFromTest, workoutFromName, fatigueByFeel, pickWorkouts, recentlyUnwell, routeSuggestions, setExcuse, workoutSuggestions, effortsInName, weekScore, lastMondays, logPlan, longestMinutesByWeek, plannedDay, scoreWorkout, timeInRange, testPart, planForName, defaultKinomapPlans, segmentsFromSteps, stepsFromSegments, stepsFromCreator, weekAdherence, zoneTwoTrend } from "../src/training.js";
+import { kinomapIdFrom, withAddedWorkouts, adherenceShare, dayStreak, defaultKinomapWorkouts, ftpFromTest, workoutFromName, fatigueByFeel, pickWorkouts, recentlyUnwell, routeSuggestions, setExcuse, workoutSuggestions, effortsInName, weekScore, lastMondays, logPlan, longestMinutesByWeek, plannedDay, scoreWorkout, timeInRange, testPart, planForName, defaultKinomapPlans, segmentsFromSteps, stepsFromSegments, stepsFromCreator, weekAdherence, zoneTwoTrend } from "../src/training.js";
 
 const plan = {
   usual: { minutes: 13 },
@@ -291,4 +291,12 @@ test("withAddedWorkouts puts the interval workouts made since into a saved list,
   assert.match(notes["Intervaly 3x2 min"], /3 × 2 min/);
   const full = ["Intervaly 2x2 min", "Intervaly 3x2 min"];
   assert.equal(withAddedWorkouts("rowing", full, {}, {}).names, full);
+});
+
+test("kinomapIdFrom reads a Kinomap workout's id from the id, its page or the creator's link", () => {
+  assert.equal(kinomapIdFrom("86983"), "86983");
+  assert.equal(kinomapIdFrom(" https://www.kinomap.com/en-us/browse/workout/86983 "), "86983");
+  assert.equal(kinomapIdFrom("https://creator.kinomap.com/workout/create/88444"), "88444");
+  assert.equal(kinomapIdFrom(""), "");
+  assert.equal(kinomapIdFrom("https://example.com/workout/1"), null);
 });

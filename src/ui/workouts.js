@@ -3,7 +3,7 @@
 // a plan pasted as text. An import of a workout of that name splits its laps by its steps.
 import { node } from "./dom.js";
 import { parseKinomapPlan } from "../core.js";
-import { noteFromCreator, stepsFromCreator, stepsFromSegments } from "../training.js";
+import { kinomapIdFrom, kinomapLink, noteFromCreator, stepsFromCreator, stepsFromSegments } from "../training.js";
 import { formatDuration, t } from "./context.js";
 import { intensitySelectElement } from "./intervals.js";
 import { confirmDialog } from "./confirm.js";
@@ -52,6 +52,7 @@ function editor() {
   dialog.innerHTML = `
     <div class="dialog-head"><h2 id="workoutDialogTitle"></h2><span class="estimate-note" data-role="count"></span></div>
     <label class="settings-field workout-name"><span></span><input type="text" data-role="name" /></label>
+    <label class="settings-field workout-kinomap"><span></span><input type="text" inputmode="url" data-role="kinomap" placeholder="86983 / https://www.kinomap.com/…/workout/86983" /></label>
     <label class="settings-field workout-note"><span></span><textarea rows="6" data-role="note"></textarea></label>
     <details class="plan-paste"><summary data-role="paste-title"></summary>
       <textarea rows="4" data-role="paste" placeholder='{"data":{"intervals":[…]}}  /  00:00  37%  22rpm  WU'></textarea>
@@ -71,7 +72,7 @@ function editor() {
   return dialog;
 }
 
-function open({ name, steps, note, taken }, onSave) {
+function open({ name, steps, note, kinomapId, taken }, onSave) {
   const box = editor();
   const part = (role) => box.querySelector(`[data-role="${role}"]`);
   let draft = steps.map((item) => ({ ...item }));
@@ -88,6 +89,15 @@ function open({ name, steps, note, taken }, onSave) {
   part("paste").value = "";
   box.querySelector(".workout-note span").textContent = t("workoutNote");
   part("note").value = note ?? "";
+  box.querySelector(".workout-kinomap span").textContent = t("workoutKinomapId");
+  const idInput = part("kinomap");
+  idInput.value = kinomapId ?? "";
+  idInput.removeAttribute("aria-invalid");
+  idInput.oninput = () => {
+    if (kinomapIdFrom(idInput.value) === null) idInput.setAttribute("aria-invalid", "true");
+    else idInput.removeAttribute("aria-invalid");
+    update();
+  };
 
   const wrong = () => box.querySelector('input[aria-invalid="true"]:not([hidden])');
   const update = () => {
@@ -209,7 +219,7 @@ function open({ name, steps, note, taken }, onSave) {
   part("save").onclick = () => {
     checkName();
     if (wrong() || !draft.length) return;
-    onSave({ name: nameInput.value.trim(), steps: draft, note: part("note").value.trim() });
+    onSave({ name: nameInput.value.trim(), steps: draft, note: part("note").value.trim(), kinomapId: kinomapIdFrom(idInput.value) ?? "" });
     box.close();
   };
   render();
@@ -222,33 +232,43 @@ function open({ name, steps, note, taken }, onSave) {
 }
 
 // The list in the settings: each workout's name, its steps in short, and buttons to change or remove it; a button
-// adds one. names: the workouts in order; plans: the steps by name; notes: the descriptions by name;
-// write({ names, plans, notes }) saves them.
-export function workoutList(names, plans, notes, write) {
+// adds one. names: the workouts in order; plans: the steps by name; notes: the descriptions by name; ids: the
+// Kinomap ids by name, a name a link to its workout; write({ names, plans, notes, ids }) saves them ("" for an
+// id taken out, so one made for the plan stays out).
+export function workoutList(names, plans, notes, ids, write) {
   const box = node("div", { class: "workout-list" });
-  const save = (nextNames, nextPlans, nextNotes) => {
+  const save = (nextNames, nextPlans, nextNotes, nextIds = ids) => {
     names = nextNames;
     plans = nextPlans;
     notes = nextNotes;
-    write({ names, plans, notes });
+    ids = nextIds;
+    write({ names, plans, notes, ids });
     render();
+  };
+  // The ids with one workout's set (or taken out) under its name, the old name's gone.
+  const withId = (oldName, newName, id) => {
+    const next = { ...ids };
+    if (oldName && oldName !== newName) next[oldName] = "";
+    next[newName] = id;
+    return next;
   };
   const render = () => {
     const rows = names.map((name) => {
       const steps = plans[name] ?? [];
       const row = node("div", { class: "workout-row" });
       const text = node("div", { class: "workout-row-text" });
-      text.append(node("strong", {}, name), node("span", { class: "field-note" }, steps.length ? t("workoutSummary", { count: steps.length, total: formatDuration(total(steps)) }) : t("workoutNoSteps")));
+      const title = ids[name] ? node("a", { href: kinomapLink(ids[name]), target: "_blank", rel: "noopener", class: "workout-link" }, name) : name;
+      text.append(node("strong", {}, title), node("span", { class: "field-note" }, steps.length ? t("workoutSummary", { count: steps.length, total: formatDuration(total(steps)) }) : t("workoutNoSteps")));
       if (steps.length) text.append(workoutProfile(steps));
       const edit = node("button", { type: "button", class: "outline-button" }, t(steps.length ? "edit" : "workoutAddSteps"));
-      edit.addEventListener("click", () => open({ name, steps, note: notes[name], taken: names.filter((other) => other !== name).map((other) => other.toLowerCase()) }, (result) => {
+      edit.addEventListener("click", () => open({ name, steps, note: notes[name], kinomapId: ids[name], taken: names.filter((other) => other !== name).map((other) => other.toLowerCase()) }, (result) => {
         const nextPlans = { ...plans };
         delete nextPlans[name];
         nextPlans[result.name] = result.steps;
         const nextNotes = { ...notes };
         delete nextNotes[name];
         if (result.note) nextNotes[result.name] = result.note;
-        save(names.map((other) => (other === name ? result.name : other)), nextPlans, nextNotes);
+        save(names.map((other) => (other === name ? result.name : other)), nextPlans, nextNotes, withId(name, result.name, result.kinomapId));
       }));
       const remove = node("button", { type: "button", class: "row-icon-button icon-x", "data-tip": t("workoutRemove"), "aria-label": `${t("workoutRemove")} ${name}` });
       remove.addEventListener("click", async () => {
@@ -257,7 +277,7 @@ export function workoutList(names, plans, notes, write) {
         delete nextPlans[name];
         const nextNotes = { ...notes };
         delete nextNotes[name];
-        save(names.filter((other) => other !== name), nextPlans, nextNotes);
+        save(names.filter((other) => other !== name), nextPlans, nextNotes, withId(null, name, ""));
       });
       row.append(text, edit, remove);
       if (editOnShow === name) {
@@ -272,7 +292,7 @@ export function workoutList(names, plans, notes, write) {
     });
     const add = node("button", { type: "button", class: "outline-button workout-add" }, t("workoutAdd"));
     add.addEventListener("click", () => open({ name: "", steps: [], taken: names.map((other) => other.toLowerCase()) }, (result) => {
-      save([...names, result.name], { ...plans, [result.name]: result.steps }, result.note ? { ...notes, [result.name]: result.note } : notes);
+      save([...names, result.name], { ...plans, [result.name]: result.steps }, result.note ? { ...notes, [result.name]: result.note } : notes, withId(null, result.name, result.kinomapId));
     }));
     box.replaceChildren(...rows, add);
   };
