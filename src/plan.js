@@ -58,6 +58,26 @@ export function taperOf(monday, goal) {
   return days >= 0 && days <= 7 ? "final" : days > 7 && days <= 14 ? "first" : null;
 }
 
+// The plan's periods (a winter's build, next autumn's), each { name, start, end }: end null for one still on.
+// An older setting of one start and end reads as one period. Sorted by start; one without a start is left out.
+export function planPeriods(prefs = {}) {
+  const list = Array.isArray(prefs.periods) ? prefs.periods : prefs.start || prefs.end ? [{ name: "", start: prefs.start ?? null, end: prefs.end ?? null }] : [];
+  return list.filter((period) => period?.start).map((period) => ({ name: period.name ?? "", start: period.start, end: period.end ?? null })).sort((a, b) => a.start.localeCompare(b.start));
+}
+
+// Where today stands among the periods: "auto" before the first one starts (or with none: the plan goes on,
+// its weeks counted from the last break), "active" in one (its weeks counted from its start), "ended" after one
+// ended and before the next starts (nothing laid out). { state, period, next }.
+export function planSpan(prefs, today) {
+  const periods = planPeriods(prefs);
+  const started = periods.filter((period) => period.start <= today);
+  const next = periods.find((period) => period.start > today) ?? null;
+  const period = started.at(-1) ?? null;
+  if (!period) return { state: "auto", period: null, next };
+  if (period.end && period.end < today) return { state: "ended", period, next };
+  return { state: "active", period, next };
+}
+
 // The day a plan counts its weeks from: the day set (by hand) when given, else the first workout after the last
 // break of four weeks or more (the first of all without one), today without any.
 export const planBreakDays = 28;

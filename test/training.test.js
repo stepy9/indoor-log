@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { routeVideo } from "../src/kinomap-videos.js";
-import { kinomapIdFrom, kinomapVideoIdFrom, kinomapVideoLink, withAddedWorkouts, adherenceShare, dayStreak, defaultKinomapWorkouts, ftpFromTest, workoutFromName, fatigueByFeel, pickWorkouts, recentlyUnwell, routeSuggestions, setExcuse, workoutSuggestions, effortsInName, weekScore, lastMondays, logPlan, longestMinutesByWeek, plannedDay, scoreWorkout, timeInRange, testPart, planForName, defaultKinomapPlans, segmentsFromSteps, stepsFromSegments, stepsFromCreator, weekAdherence, zoneTwoTrend } from "../src/training.js";
+import { periodSummary, kinomapIdFrom, kinomapVideoIdFrom, kinomapVideoLink, withAddedWorkouts, adherenceShare, dayStreak, defaultKinomapWorkouts, ftpFromTest, workoutFromName, fatigueByFeel, pickWorkouts, recentlyUnwell, routeSuggestions, setExcuse, workoutSuggestions, effortsInName, weekScore, lastMondays, logPlan, longestMinutesByWeek, plannedDay, scoreWorkout, timeInRange, testPart, planForName, defaultKinomapPlans, segmentsFromSteps, stepsFromSegments, stepsFromCreator, weekAdherence, zoneTwoTrend } from "../src/training.js";
 
 const plan = {
   usual: { minutes: 13 },
@@ -17,8 +17,8 @@ test("the plan's log keeps the days gone by as planned and follows the plan from
   assert.equal(log["2026-11-16"].type, "usual");
   assert.equal(log["2026-11-18"].type, "usual");
   assert.equal(log["2026-11-19"].type, "intervals");
-  // Older than half a year: gone.
-  assert.equal(log["2026-01-01"], undefined);
+  // Older than half a year: kept, so a past period's scores stay.
+  assert.equal(log["2026-01-01"].type, "usual");
   // Today already ridden, so not in the plan's days: kept as it was planned.
   assert.equal(logPlan(before, [{ day: "2026-11-19", type: "usual" }], plan, "2026-11-18")["2026-11-18"].type, "long");
 });
@@ -331,4 +331,19 @@ test("routeVideo finds a route by its letters and digits, a video kept by hand f
   assert.equal(routeVideo("Beginner Build Me Up - 20 minute workout"), "coaching/906");
   assert.equal(routeVideo("Tahiti Ocean - North coast", { "Tahiti Ocean - North coast": "1" }), "1");
   assert.equal(routeVideo("Nowhere"), null);
+});
+
+test("periodSummary sums a period up to today or its end, by week too", () => {
+  const rides = [
+    { day: "2026-12-06", km: 9, score: 10 },
+    { day: "2026-12-07", km: 2.5, score: 80 },
+    { day: "2026-12-09", km: 3, score: 90 },
+    { day: "2026-12-15", km: 2.5, score: null },
+    { day: "2027-04-02", km: 4, score: 70 },
+  ];
+  const log = { "2026-12-07": { type: "usual" }, "2026-12-08": { type: "usual" }, "2026-12-09": { type: "long" }, "2026-12-10": { type: "off" }, "2026-12-11": { type: "usual" } };
+  const sum = periodSummary({ start: "2026-12-07", end: "2027-03-31" }, rides, log, "2026-12-16", { "2026-12-11": { reason: "sick" } });
+  assert.deepEqual([sum.km, sum.rides, sum.planned, sum.done, sum.score], [8, 3, 3, 2, 85]);
+  assert.deepEqual(sum.weeks.map((week) => [week.monday, week.km, week.rides]), [["2026-12-07", 5.5, 2], ["2026-12-14", 2.5, 1]]);
+  assert.equal(periodSummary({ start: "2026-12-07", end: "2027-03-31" }, rides, log, "2027-05-01").to, "2027-03-31");
 });

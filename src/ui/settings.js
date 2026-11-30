@@ -1,3 +1,4 @@
+import { planPeriods } from "../plan.js";
 import { allEntries } from "./entries.js";
 import { sameValue } from "../values.js";
 import { readJson, writeJson } from "./storage.js";
@@ -814,26 +815,63 @@ function planPrefs(sport) {
   return { prefs, writePlan };
 }
 
+function periodsField(sport, prefs, writePlan) {
+  const box = node("div", { class: "settings-plan-periods" });
+  box.append(withTip(node("span", { class: "field-label" }, t("settingsPlanPeriods")), t("settingsPlanPeriodsNote")));
+  // An older single start and end become the first period once anything is changed.
+  let periods = planPeriods(prefs);
+  const write = (next) => {
+    periods = next;
+    Object.assign(prefs, { periods: next, start: null, end: null });
+    writePlan({ periods: next.length ? next : null, start: null, end: null });
+  };
+  periods.forEach((period, index) => {
+    const row = node("div", { class: "settings-plan-period" });
+    const name = node("input", { type: "text", "data-key": `plan-period-name-${sport}-${index}`, "aria-label": t("settingsPlanPeriodName"), placeholder: t("settingsPlanPeriodName") });
+    name.value = period.name;
+    name.maxLength = 40;
+    name.addEventListener("change", () => {
+      const text = checkText(name, { required: false, maxLength: 40 });
+      if (text !== undefined) write(periods.map((other, at) => (at === index ? { ...other, name: text } : other)));
+    });
+    const change = (key) => (day) => {
+      if (key === "start" && !day) return;
+      write(periods.map((other, at) => (at === index ? { ...other, [key]: day || null } : other)));
+    };
+    const start = node("label", { class: "settings-field" });
+    start.append(node("span", {}, t("settingsPlanStart")), dateField(`plan-start-${sport}-${index}`, period.start, change("start")));
+    const end = node("label", { class: "settings-field" });
+    end.append(node("span", {}, t("settingsPlanEnd")), dateField(`plan-end-${sport}-${index}`, period.end, change("end")));
+    const remove = node("button", { type: "button", class: "row-icon-button icon-x", "data-tip": t("settingsPlanPeriodRemove"), "aria-label": `${t("settingsPlanPeriodRemove")} ${period.name || period.start}` });
+    remove.addEventListener("click", async () => {
+      if (!(await confirmDialog({ title: t("settingsPlanPeriodRemoveConfirm", { name: period.name || formatDay(period.start, appState.language) }), ok: t("settingsPlanPeriodRemove"), danger: true }))) return;
+      write(periods.filter((_, at) => at !== index));
+      changed();
+    });
+    row.append(name, start, end, remove);
+    box.append(row);
+  });
+  const add = node("button", { type: "button", class: "outline-button" }, t("settingsPlanPeriodAdd"));
+  add.addEventListener("click", () => {
+    // A new period from the coming Monday, the one still on ending the day before.
+    const today = todayKey(zone);
+    const monday = addDays(today, (8 - new Date(`${today}T12:00:00Z`).getUTCDay()) % 7 || 7);
+    const open = periods.map((period) => (!period.end && period.start < monday ? { ...period, end: addDays(monday, -1) } : period));
+    write([...open, { name: "", start: monday, end: null }]);
+    changed();
+  });
+  box.append(add);
+  return box;
+}
+
 function trainingBlock(sport) {
   const block = node("div", { class: "settings-block" });
   const { prefs, writePlan } = planPrefs(sport);
   block.append(withTip(node("h4", {}, t("settingsTraining")), t("settingsTrainingNote")));
-  // The plan's first and last day: its weeks (every fourth one lighter) counted from the first, nothing laid out
-  // after the last. Empty: from the first workout after the last break of four weeks, and on with no end.
-  const span = node("div", { class: "settings-plan-span" });
-  const spanField = (key, label, value, tip) => {
-    const field = node("label", { class: "settings-field" });
-    field.append(withTip(node("span", {}, label), tip), dateField(`plan-${key}-${sport}`, value ?? null, (day) => {
-      writePlan({ [key]: day || null });
-      Object.assign(prefs, { [key]: day || null });
-    }));
-    return field;
-  };
-  span.append(
-    spanField("start", t("settingsPlanStart"), prefs.start, t("settingsPlanStartNote")),
-    spanField("end", t("settingsPlanEnd"), prefs.end, t("settingsPlanEndNote")),
-  );
-  block.append(span);
+  // The plan's periods, each its name, first and last day: its weeks (every fourth one lighter) count from its
+  // start, nothing laid out between one's end and the next one's start. None: the plan goes on, its weeks counted
+  // from the first workout after the last break of four weeks.
+  block.append(periodsField(sport, prefs, writePlan));
   // The time to train each week, in hours to the tenth, for the weekly summary to measure each week by.
   const weekly = node("label", { class: "settings-field settings-weekly" });
   // Number fields, so the arrows and the wheel step the value: half hours, whole kilometres.

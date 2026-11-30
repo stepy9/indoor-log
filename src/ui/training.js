@@ -7,7 +7,7 @@ import { sessionRich, strengthBlock, strengthLog, stretchBlock, warmupBlock, war
 import { bestAverage, workoutKind } from "../analysis.js";
 import { addDays, dayKey, weekNumber } from "../diary.js";
 import { ftpOn, ftpSourceOn } from "../fitness.js";
-import { adherenceShare, dayStreak, fatigueByFeel, ftpFromTest, kinomapActivityLink, kinomapLink, kinomapVideoIdFrom, kinomapVideoLink, workoutFromName, routeSuggestions, workoutSuggestions, weekScore, lastMondays, longestMinutesByWeek, weekAdherence, zoneTwoTrend } from "../training.js";
+import { adherenceShare, dayStreak, fatigueByFeel, ftpFromTest, periodSummary, kinomapActivityLink, kinomapLink, kinomapVideoIdFrom, kinomapVideoLink, workoutFromName, routeSuggestions, workoutSuggestions, weekScore, lastMondays, longestMinutesByWeek, weekAdherence, zoneTwoTrend } from "../training.js";
 import { drawPlanCard, kindWeeks, longestWeeks, plannedGuide, plannedName, plannedShort, plannedSteps, plannedText, scoreBadge, weekDistance } from "./diary.js";
 import { lastFtpTyped, planNotes, trainingPlan } from "./fitness.js";
 import { anyTraining, hasTraining, planLog, planStart, scoreFor, zoneTwoWatts } from "./score.js";
@@ -18,7 +18,7 @@ import { saveDefaults, savedDefaults, settingsChanged } from "./preferences.js";
 import { byId, dayFormat, displayNumber, locale, sportLabel, t, zone } from "./context.js";
 import { infoHint, richTip } from "./info.js";
 import { excuses, excuseText, openExcuse, swappedWith, swaps } from "./excuse.js";
-import { kmByKindByWeek, longestByWeek, nextWeekPlan } from "../plan.js";
+import { kmByKindByWeek, longestByWeek, nextWeekPlan, planPeriods, planSpan } from "../plan.js";
 import { openSwap } from "./swap.js";
 import { kindLabel } from "./library.js";
 import { workoutProfile } from "./workouts.js";
@@ -607,12 +607,14 @@ function render() {
   const ftpCard = ftpTestCard(sport, view.entries.filter((entry) => entry.sport === sport), settings, openActivity);
   if (ftpCard) cards.push(ftpCard);
   const last = lastWeek(scored, workouts, log, sport);
-  const ended = !result ? settings.sports?.[sport]?.plan?.end ?? null : null;
-  if (ended && todayKey(zone) > ended) {
+  // Between two periods: the last one ended, and when the next one starts.
+  const span = planSpan(settings.sports?.[sport]?.plan ?? {}, todayKey(zone));
+  if (!result && span.state === "ended") {
     const card = node("section", { class: "card" });
     const open = node("button", { type: "button", class: "link-button" }, t("trainingPlanEndedOpen"));
     open.addEventListener("click", () => openSettings(sport, "plan"));
-    card.append(node("p", {}, t("trainingPlanEnded", { day: dayFormat(ended, { weekday: "short", day: "numeric", month: "numeric", year: "numeric" }) })), open);
+    const longDay = (day) => dayFormat(day, { day: "numeric", month: "numeric", year: "numeric" });
+    card.append(node("p", {}, t("trainingPlanEnded", { day: longDay(span.period.end) }) + (span.next ? ` ${t("trainingPlanNext", { day: longDay(span.next.start) })}` : "")), open);
     cards.push(card);
   }
   if (result?.checklist.length) cards.push(todayCard(result, scored, fatigue, view.entries.filter((entry) => entry.sport === sport), settings));
@@ -621,6 +623,8 @@ function render() {
   if (plan?.outlook) cards.push(outlookCard(plan));
   cards.push(adherenceCard(sport, workouts, log));
   if (plan) cards.push(progressCard(sport, view.entries.filter((entry) => entry.sport === sport), plan, settings));
+  const periods = periodsCard(sport, scored, log, settings);
+  if (periods) cards.push(periods);
   cards.push(workoutsCard(sport, scored));
   const settingsLink = node("button", { type: "button", class: "link-button" }, t("trainingEditSettings"));
   settingsLink.addEventListener("click", () => openSettings(sport, "plan"));
@@ -696,3 +700,65 @@ export function setupTraining({ onOpen }) {
   window.addEventListener("settings-change", rerenderTraining);
 }
 
+
+// The plan's periods begun so far, newest first: each one's dates, distance, workouts, the days planned and
+// ridden, the mean score and the FTP at its start and end, its weeks behind a click. Null without periods.
+function periodsCard(sport, scored, log, settings) {
+  const today = todayKey(zone);
+  const periods = planPeriods(settings.sports?.[sport]?.plan ?? {}).filter((period) => period.start <= today).reverse();
+  if (!periods.length) return null;
+  const rides = scored.map(({ entry, day, result }) => ({ day, km: (entry.summary?.distance ?? 0) / 1000, score: result?.score ?? null }));
+  const short = (day) => dayFormat(day, { day: "numeric", month: "numeric", year: "numeric" });
+  const card = node("section", { class: "card plan-periods" });
+  card.append(node("h2", { class: "field-label" }, t("trainingPeriods")));
+  for (const period of periods) {
+    const sum = periodSummary(period, rides, log, today, excuses());
+    const ftp = (day) => {
+      const value = ftpOn(settings, sport, Date.parse(`${day}T12:00:00`));
+      return value ? Math.round(value) : null;
+    };
+    const [ftpFrom, ftpTo] = [ftp(sum.from), ftp(sum.to)];
+    const item = node("details", { class: "plan-period" });
+    const head = node("summary", {});
+    const title = period.name || t("trainingPeriodUnnamed");
+    head.append(
+      node("strong", {}, title),
+      node("span", { class: "field-note" }, `${short(period.start)} – ${period.end ? short(period.end) : t("trainingPeriodOngoing")}`),
+    );
+    const facts = node("div", { class: "plan-period-facts" });
+    const fact = (label, value) => {
+      const box = node("span", {});
+      box.append(node("strong", {}, value), node("span", { class: "field-note" }, label));
+      return box;
+    };
+    facts.append(
+      fact(t("trainingPeriodKm"), `${displayNumber(sum.km, sum.km % 1 ? 1 : 0)} km`),
+      fact(t("trainingPeriodRides"), String(sum.rides)),
+      fact(t("trainingPeriodDone"), sum.planned ? `${sum.done}/${sum.planned} · ${Math.round((sum.done / sum.planned) * 100)} %` : "—"),
+      fact(t("trainingPeriodScore"), sum.score != null ? String(sum.score) : "—"),
+      fact("FTP", ftpFrom || ftpTo ? `${ftpFrom ?? "—"} → ${ftpTo ?? "—"} W` : "—"),
+    );
+    head.append(facts);
+    item.append(head);
+    const table = node("table", { class: "laps-table plan-period-weeks" });
+    const headRow = node("tr", {});
+    for (const label of [t("trainingPeriodWeek"), "km", t("trainingPeriodRides"), t("trainingPeriodScore")]) headRow.append(node("th", {}, label));
+    const body = node("tbody", {});
+    for (const week of sum.weeks) {
+      const row = node("tr", {});
+      row.append(
+        node("td", {}, `${weekNumber(week.monday)} · ${dayFormat(week.monday, { day: "numeric", month: "numeric" })}`),
+        node("td", {}, displayNumber(week.km, week.km % 1 ? 1 : 0)),
+        node("td", {}, String(week.rides)),
+        node("td", {}, week.score != null ? String(week.score) : "—"),
+      );
+      body.append(row);
+    }
+    const thead = node("thead", {});
+    thead.append(headRow);
+    table.append(thead, body);
+    item.append(sum.weeks.length ? table : node("p", { class: "field-note" }, t("trainingPeriodNoRides")));
+    card.append(item);
+  }
+  return card;
+}

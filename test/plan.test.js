@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { kindsOfWeek, plannedKm, kmByKindByWeek, longTires, nextWeekPlan, weekKmByKind, planRuleBreaks, longestByWeek, mondayOf, nextStep, planStartDay, steadyStartWatts, suggestedLevels, trainingDays, weekChecklist, weekPlan } from "../src/plan.js";
+import { kindsOfWeek, plannedKm, kmByKindByWeek, longTires, nextWeekPlan, weekKmByKind, planRuleBreaks, longestByWeek, mondayOf, nextStep, planStartDay, planPeriods, planSpan, steadyStartWatts, suggestedLevels, trainingDays, weekChecklist, weekPlan } from "../src/plan.js";
 
 // Four 2 km steady rows a week of about 11 minutes, from 6 October 2026, and an interval workout each week.
 function weeks(count, { km = 2, decoupling = 2, hardShare = 0.1 } = {}) {
@@ -496,4 +496,16 @@ test("planStartDay counts from the first workout after the last break of four we
   const weeks4 = weeks(4);
   const withOld = [...[0, 7, 14].map((offset) => ride(new Date(Date.parse("2026-03-02T12:00:00Z") + offset * 86_400_000).toISOString().slice(0, 10))), ...weeks4];
   assert.equal(nextStep({ workouts: withOld, today: "2026-11-04" }).lighter, nextStep({ workouts: weeks4, today: "2026-11-04" }).lighter);
+});
+
+test("planSpan finds the period in force, or says the plan runs on or has ended", () => {
+  const prefs = { periods: [{ name: "Zima", start: "2026-12-07", end: "2027-03-31" }, { name: "Podzim", start: "2027-10-04", end: null }] };
+  assert.deepEqual(planSpan(prefs, "2026-11-30"), { state: "auto", period: null, next: prefs.periods[0] });
+  assert.equal(planSpan(prefs, "2027-01-10").period.name, "Zima");
+  assert.equal(planSpan(prefs, "2027-06-01").state, "ended");
+  assert.equal(planSpan(prefs, "2027-06-01").next.name, "Podzim");
+  assert.equal(planSpan(prefs, "2027-11-01").state, "active");
+  // An older single start and end read as one period.
+  assert.deepEqual(planPeriods({ start: "2026-12-07" }), [{ name: "", start: "2026-12-07", end: null }]);
+  assert.equal(planSpan({}, "2026-11-30").state, "auto");
 });

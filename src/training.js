@@ -49,9 +49,9 @@ export function plannedDay(type, plan) {
 }
 
 // The log with the days ahead set as now planned: today and later change with the plan, the days gone by stay as
-// they were planned before them. Days older than logDays go. log: { "YYYY-MM-DD": plannedDay }.
+// they were planned before them, for good (a past period's scores stay as they were). log: { "YYYY-MM-DD": plannedDay }.
 export function logPlan(log, days, plan, today) {
-  const next = Object.fromEntries(Object.entries(log ?? {}).filter(([day]) => day >= addDays(today, -logDays) && day < today));
+  const next = Object.fromEntries(Object.entries(log ?? {}).filter(([day]) => day < today));
   for (const { day, type } of days) if (day >= today) next[day] = plannedDay(type, plan);
   // Today's stays as planned when it is already done (weekPlan leaves out a day trained on).
   if (log?.[today] && !days.some((item) => item.day === today)) next[today] = log[today];
@@ -223,6 +223,44 @@ export function dayStreak(rideDays, today, excused = {}) {
   }
   return { days, today: ridden };
 }
+
+// A plan period at a glance, up to today: the distance and the workouts, the days planned and how many were
+// ridden, the mean score, and the same by week (Monday first). period: { start, end }; rides: [{ day, km, score }];
+// log: the plan's days kept; excused: { day: excuse } (a day excused counts as neither planned nor missed).
+export function periodSummary(period, rides, log, today, excused = {}) {
+  const last = period.end && period.end < today ? period.end : today;
+  const inside = (day) => day >= period.start && day <= last;
+  const own = rides.filter((ride) => inside(ride.day));
+  const rideDays = new Set(own.map((ride) => ride.day));
+  const planned = Object.entries(log ?? {}).filter(([day, item]) => inside(day) && item?.type && item.type !== "off" && !excused[day]).map(([day]) => day);
+  const scores = own.map((ride) => ride.score).filter(Number.isFinite);
+  const sum = (list) => list.reduce((total, ride) => total + (ride.km || 0), 0);
+  const weeks = new Map();
+  for (const ride of own) {
+    const monday = mondayKey(ride.day);
+    const week = weeks.get(monday) ?? { monday, km: 0, rides: 0, scores: [] };
+    week.km += ride.km || 0;
+    week.rides += 1;
+    if (Number.isFinite(ride.score)) week.scores.push(ride.score);
+    weeks.set(monday, week);
+  }
+  const round = (value) => Math.round(value * 10) / 10;
+  const meanOf = (list) => (list.length ? Math.round(list.reduce((a, b) => a + b, 0) / list.length) : null);
+  return {
+    from: period.start,
+    to: last,
+    km: round(sum(own)),
+    rides: own.length,
+    planned: planned.length,
+    done: planned.filter((day) => rideDays.has(day)).length,
+    score: meanOf(scores),
+    weeks: [...weeks.values()].sort((a, b) => a.monday.localeCompare(b.monday)).map((week) => ({ monday: week.monday, km: round(week.km), rides: week.rides, score: meanOf(week.scores) })),
+  };
+}
+const mondayKey = (day) => {
+  const date = new Date(`${day}T12:00:00Z`);
+  return addDays(day, -((date.getUTCDay() + 6) % 7));
+};
 
 // The Mondays of the last weeks, oldest first, this week last.
 export function lastMondays(today, weeks) {

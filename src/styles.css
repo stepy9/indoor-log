@@ -1740,7 +1740,14 @@ input.is-invalid[aria-invalid="true"], input.is-invalid[aria-invalid="true"]:foc
 
 /* The training's tips: one of the own workouts is a button opening its steps, with its course under its name. */
 .suggest-list li.is-workout { padding: 0; position: relative; }
-.settings-plan-span { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 4px 0 12px; }
+.settings-plan-periods { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 12px; align-items: flex-start; }
+.settings-plan-period { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; }
+.settings-plan-period > input { min-width: 180px; }
+.plan-period { border-top: 1px solid var(--line); padding: 10px 0; }
+.plan-period > summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+.plan-period-facts { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 6px; }
+.plan-period-facts > span { display: flex; flex-direction: column; }
+.plan-period-weeks { margin-top: 8px; }
 .suggest-links { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
 .suggest-kinomap { position: absolute; top: 8px; right: 30px; font-size: var(--fs-sm); color: var(--muted) !important; }
 .suggest-open { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 8px 30px 8px 10px; border: 0; border-radius: var(--radius-sm); color: var(--ink); background: transparent; font: inherit; text-align: left; cursor: pointer; position: relative; }
