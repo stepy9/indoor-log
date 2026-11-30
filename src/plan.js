@@ -118,16 +118,17 @@ export function nextStep({ workouts, form = 0, ramp = 0, ftp = null, today, focu
   const usual = { km: Math.round(usualFrom * 10) / 10, minutes: Math.round(usualFrom / speed / 60) };
   // The longer workout: 10 % over the longest of late, or the step set over it, up to the target set; held when
   // something says so, the usual one in a lighter week (a step back with a step set). A target above the longest of
-  // late and no step: the target right away, as the steady pace is easy enough to go there.
+  // late and no step: still 10 % a week towards it, never there in one go. Unwell: only the usual, short and easy.
   const target = prefs.longTargetMinutes > 0 ? kmFor(prefs.longTargetMinutes) : Infinity;
   const step = prefs.longStepMinutes > 0 ? kmFor(prefs.longStepMinutes) : null;
   // The longest before this week: one done this week would otherwise raise its own target and never count as done.
   const before = base.filter((workout) => workout.day < thisMonday);
   const longest = Math.max(before.length ? Math.max(...before.map((workout) => workout.km)) : longestKm, usualFrom);
-  const grown = step != null ? longest + step : Number.isFinite(target) && !(prefs.longStepMinutes > 0) && target > longest ? target : longest * 1.1;
-  const longKm = taper === "final" ? usualFrom : lighter ? (step != null ? Math.max(usualFrom, longest - step) : usualFrom) : holds.length || taper ? longest : grown;
+  const grown = step != null ? longest + step : longest * 1.1;
+  const sick = unwell || illnessSigns;
+  const longKm = taper === "final" || sick ? usualFrom : lighter ? (step != null ? Math.max(usualFrom, longest - step) : usualFrom) : holds.length || taper ? longest : grown;
   const longFrom = tenthUp(Math.min(longKm, Math.max(target, usualFrom)));
-  const long = { fromKm: longFrom, toKm: tenthUp(longFrom * 1.08), minutes: Math.round(longFrom / speed / 60), count: taper === "final" ? 1 : prefs.longPerWeek > 0 ? prefs.longPerWeek : 1 };
+  const long = { fromKm: longFrom, toKm: tenthUp(longFrom * 1.08), minutes: Math.round(longFrom / speed / 60), count: taper === "final" || sick ? 1 : prefs.longPerWeek > 0 ? prefs.longPerWeek : 1 };
   // The week's distance: at most 10 % over the last full week, 20 % under it in a lighter week; with a weekly
   // volume set, growing towards it and no further.
   const goalKm = prefs.weeklyHours > 0 ? prefs.weeklyHours * 3600 * speed : prefs.weeklyKm > 0 ? prefs.weeklyKm : null;
@@ -136,13 +137,15 @@ export function nextStep({ workouts, form = 0, ramp = 0, ftp = null, today, focu
   // A taper cuts the week's distance from the last full week, or from the volume set before it began.
   const taperFrom = goalKm && lastWeekKm > 0 ? Math.min(lastWeekKm, goalKm) : goalKm ?? lastWeekKm;
   const weekTo = taper ? taperFrom * (1 - taperCut[taper]) : weekFrom;
-  const weekKm = weekTo > 0 ? Math.round(weekTo * 10) / 10 : null;
-  const longDone = thisWeek.filter((workout) => workout.kind === "steady" && workout.km >= long.fromKm - 0.05).length;
-  const doneLong = longDone >= long.count;
+  // Unwell: back to about the volume before the last build, 60 % of the last full week at most.
+  const weekCapped = sick && lastWeekKm > 0 ? Math.min(weekTo, lastWeekKm * 0.6) : weekTo;
+  const weekKm = weekCapped > 0 ? Math.round(weekCapped * 10) / 10 : null;
 
   // Intervals: one or two a week, of the kind set (two minutes by default); a repeat more every two done in the last
   // eight weeks, or for the tempo ones a minute more to each of the two. None in a week of the FTP test.
-  const intervalsDone = workouts.filter((workout) => isIntervalSession(workout) && workout.day > since(56)).length;
+  // Only those meant as intervals count to the growth (picked by hand or laid out by the plan), not a ride the
+  // data merely took for one.
+  const intervalsDone = workouts.filter((workout) => (workout.intervalsMeant ?? isIntervalSession(workout)) && workout.day > since(56)).length;
   const intervalsThisWeek = thisWeek.filter(isIntervalSession).length;
   const kind = intervalKinds[prefs.intervalType] ? prefs.intervalType : "medium";
   const shape = intervalKinds[kind];
@@ -153,7 +156,7 @@ export function nextStep({ workouts, form = 0, ramp = 0, ftp = null, today, focu
   const minutes = shape.grow ? Math.max(shape.minutes - 1, Math.min(shape.most, shape.minutes + grownBy * shape.grow)) : shape.minutes;
   // The number set holds, one at most in a lighter week; else by the focus.
   const intervalsSet = Number.isInteger(prefs.intervalsPerWeek);
-  const intervalsMax = ftpTest?.due ? 0 : intervalsSet ? (lighter || taper === "final" ? Math.min(1, prefs.intervalsPerWeek) : prefs.intervalsPerWeek) : lighter || taper === "final" || focus === "intense" ? 1 : 2;
+  let intervalsMax = ftpTest?.due ? 0 : intervalsSet ? (lighter || taper === "final" ? Math.min(1, prefs.intervalsPerWeek) : prefs.intervalsPerWeek) : lighter || taper === "final" || focus === "intense" ? 1 : 2;
   const intervals = {
     set: intervalsSet || Boolean(ftpTest?.due),
     kind,
@@ -169,6 +172,19 @@ export function nextStep({ workouts, form = 0, ramp = 0, ftp = null, today, focu
   // else its minutes with ten more for the warm-up and cool-down at the usual speed.
   const lastIntervals = workouts.filter((workout) => workout.kind === "intervals" && !workout.ftpTest && workout.km > 0).slice(-4).map((workout) => workout.km);
   intervals.km = tenthUp(lastIntervals.length ? median(lastIntervals) : kmFor(repeats * (minutes + shape.rest) + 10));
+  // The week's prescriptions fit its distance: what the longer workouts and the intervals come to stays within
+  // weekKm, a second (third) longer workout dropped first, then the intervals one by one.
+  const prescribed = () => long.count * long.fromKm + intervalsMax * intervals.km;
+  const trimmed = { long: 0, intervals: 0 };
+  if (weekKm) {
+    while (long.count > 1 && prescribed() > weekKm + 0.05) { long.count -= 1; trimmed.long += 1; }
+    while (intervalsMax > 0 && prescribed() > weekKm + 0.05) { intervalsMax -= 1; trimmed.intervals += 1; }
+  }
+  if (sick) intervalsMax = 0;
+  intervals.max = intervalsMax;
+  intervals.due = intervals.due && intervalsThisWeek < intervalsMax;
+  const longDone = thisWeek.filter((workout) => workout.kind === "steady" && workout.km >= long.fromKm - 0.05).length;
+  const doneLong = longDone >= long.count;
   // The FTP tests' at the usual speed: the effort with a warm-up of ten minutes and five easy after.
   const ftpTestKm = { ftpTestShort: tenthUp(kmFor(5 + 15)), ftpTest: tenthUp(kmFor(20 + 15)) };
   // The least to ride on a day without the will or the strength: easy, for the habit. Ten minutes unless set; 0 is none.
@@ -193,7 +209,7 @@ export function nextStep({ workouts, form = 0, ramp = 0, ftp = null, today, focu
       else if (weekTaper === "first") grownKm = peakKm;
       else if (isLighter) grownKm = step != null ? Math.max(usualFrom, peakKm - step) : usualFrom;
       else {
-        grownKm = Math.min(Math.max(target, usualFrom), step != null ? peakKm + step : Number.isFinite(target) && !(prefs.longStepMinutes > 0) ? Math.max(target, peakKm) : peakKm * 1.1);
+        grownKm = Math.min(Math.max(target, usualFrom), step != null ? peakKm + step : peakKm * 1.1);
         peakKm = grownKm;
       }
     }
@@ -202,7 +218,7 @@ export function nextStep({ workouts, form = 0, ramp = 0, ftp = null, today, focu
     const fewer = isLighter || weekTaper === "final";
     const intervalsCount = testWeek ? 0 : intervalsSet ? (fewer ? Math.min(1, prefs.intervalsPerWeek) : prefs.intervalsPerWeek) : fewer || focus === "intense" ? 1 : 2;
     const goalInWeek = goalDay && goalDay >= monday && goalDay < addDays(monday, 7) ? goalDay : null;
-    outlook.push({ monday, lighter: isLighter, taper: weekTaper, goal: goalInWeek, longMinutes: minutesOf(tenthUp(grownKm)), longCount: weekTaper === "final" ? 1 : long.count, ftpTest: testWeek, intervals: intervalsCount });
+    outlook.push({ monday, lighter: isLighter, taper: weekTaper, goal: goalInWeek, longMinutes: minutesOf(tenthUp(grownKm)), longCount: weekTaper === "final" ? 1 : index === 0 ? long.count : prefs.longPerWeek > 0 ? prefs.longPerWeek : 1, ftpTest: testWeek, intervals: intervalsCount });
   }
 
   return {
@@ -221,6 +237,7 @@ export function nextStep({ workouts, form = 0, ramp = 0, ftp = null, today, focu
     taper,
     goal: goalDay,
     holds,
+    trimmed,
     tooHard,
     focus,
     intervals,

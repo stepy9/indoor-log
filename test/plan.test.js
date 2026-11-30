@@ -172,8 +172,9 @@ test("the training settings set the usual and longer workouts' time, their numbe
   const plan = nextStep({ workouts: weeks(4), today: "2026-11-04", prefs });
   assert.equal(plan.usual.km, 2.4);
   assert.equal(plan.usual.minutes, 13);
-  // A target and no step: straight to the target.
-  assert.equal(plan.long.fromKm, 4.6);
+  // A target and no step: 10 % over the longest of late (2.4 km, the usual set), not straight to the target.
+  assert.equal(plan.long.fromKm, 2.6);
+  assert.equal(plan.outlook[1].longMinutes, 16);
   assert.equal(plan.long.count, 2);
   assert.equal(plan.intervals.max, 1);
   // A step grows the longest of late by that time, never past the target.
@@ -457,4 +458,29 @@ test("before the plan began every workout is a usual one", () => {
   const week = [{ day: "2026-10-13", km: 2.2, kind: "test", ftpTest: true }, { day: "2026-10-15", km: 3, kind: "intervals" }, { day: "2026-10-17", km: 3.1, kind: "steady" }];
   assert.deepEqual(week.map(kindsOfWeek(week, plan, {}, "2026-10-16")), ["usual", "usual", "long"]);
   assert.deepEqual(kmByKindByWeek(week, plan, "2026-10-14", 1, {}, "2026-10-20")[0].parts.map((part) => [part.kind, part.done]), [["usual", 8.3]]);
+});
+
+test("nextStep fits the longer workouts and the intervals into the week's 10 %", () => {
+  // Last week 8 km, so 8.8 this week: three longer of 2.2 km and two interval workouts of 2 km would come to 10.6, two longer to 8.4.
+  const plan = nextStep({ workouts: weeks(4), today: "2026-11-04", prefs: { longPerWeek: 3, intervalsPerWeek: 2 } });
+  assert.equal(plan.weekKm, 8.8);
+  assert.ok(plan.long.count * plan.long.fromKm + plan.intervals.max * plan.intervals.km <= 8.85);
+  assert.deepEqual(plan.trimmed, { long: 1, intervals: 0 });
+  assert.equal(plan.long.count, 2);
+  assert.equal(plan.intervals.max, 2);
+});
+
+test("nextStep grows the intervals only by those meant as intervals", () => {
+  const taken = weeks(4).map((workout) => ({ ...workout, intervalsMeant: false }));
+  assert.equal(nextStep({ workouts: taken, today: "2026-11-04" }).intervals.repeats, 4);
+  assert.equal(nextStep({ workouts: weeks(4), today: "2026-11-04" }).intervals.repeats, 6);
+});
+
+test("nextStep when unwell asks only for short easy rides, the week back to 60 % of the last", () => {
+  const plan = nextStep({ workouts: weeks(4), today: "2026-11-04", unwell: true, prefs: { longPerWeek: 2, longTargetMinutes: 40 } });
+  assert.equal(plan.long.fromKm, plan.usual.km);
+  assert.equal(plan.long.count, 1);
+  assert.equal(plan.intervals.max, 0);
+  assert.equal(plan.intervals.due, false);
+  assert.equal(plan.weekKm, 4.8);
 });

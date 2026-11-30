@@ -12,7 +12,7 @@ import { feverish, illnessSigns } from "../illness.js";
 import { sleepText } from "./diary.js";
 import { bodyHistory, goalOn, addFtpRecord, currentFtp, dismiss, dismissed, openSettings, perKgText, setByHand, setMaxHeartRate, settingsFor, typedMaxHeartRate } from "./settings.js";
 import { addDays, dayKey, weekNumber } from "../diary.js";
-import { anyTraining, hasTraining, keepPlan } from "./score.js";
+import { anyTraining, hasTraining, keepPlan, planLog } from "./score.js";
 import { excuses, swaps } from "./excuse.js";
 import { defaultKinomapWorkouts, pickWorkouts, recentlyUnwell } from "../training.js";
 import { regularity } from "../regularity.js";
@@ -165,6 +165,7 @@ export function trainingPlan(entries, chosen = "all") {
   const settings = settingsFor(entries);
   const history = loadHistory(entries.filter((entry) => chosen === "all" || entry.sport === chosen), settings, zone, todayKey(zone));
   const last = history.at(-1);
+  const log = planLog(sport);
   const workouts = entries.filter((entry) => entry.sport === sport).map((entry) => {
     const zones = timeInZones([entry], "heartRate", settings);
     const total = zones.reduce((sum, value) => sum + value, 0);
@@ -173,6 +174,8 @@ export function trainingPlan(entries, chosen = "all") {
       km: (entry.summary?.distance ?? 0) / 1000,
       seconds: entry.summary?.timerSeconds ?? 0,
       kind: workoutKind(entry),
+      // Meant as intervals: picked so by hand or laid out so by the plan; only these grow the repeats.
+      intervalsMeant: !isFtpTest(entry) && (entry.kind === "intervals" || log[dayKey(entry.startMs, zone)]?.type === "intervals"),
       // An FTP test, by its name (the Kinomap workouts made for it carry "FTP" in theirs) or its kind.
       ftpTest: isFtpTest(entry),
       decoupling: decoupling(entry)?.percent ?? null,
