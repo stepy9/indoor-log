@@ -151,8 +151,18 @@ function clearRests(entry) {
 const finiteValues = (list) => list.filter(Number.isFinite);
 const average = mean;
 
+// A fartlek's stroke rate (or pedalling, steps) keeps changing: over the middle of the workout (no warm-up or
+// cool-down) its 80th percentile at least this much above the 20th; a steady ride's stays within some 15 %.
+const fartlekSpread = 1.2;
+function cadenceSpread(entry) {
+  const cadence = entry.records?.cadence ?? [];
+  const middle = cadence.slice(Math.floor(cadence.length * 0.15), Math.floor(cadence.length * 0.9)).filter((value) => value > 0).sort((a, b) => a - b);
+  if (middle.length < 60) return 0;
+  return middle[Math.floor(middle.length * 0.8)] / middle[Math.floor(middle.length * 0.2)];
+}
+
 // Kinds a workout can have; the data tells intervals from steady and the name a test, the rest are picked by hand.
-export const workoutKinds = ["steady", "intervals", "tempo", "test", "race", "recovery"];
+export const workoutKinds = ["steady", "intervals", "fartlek", "tempo", "test", "race", "recovery"];
 
 export const workoutKind = (entry) => entry.kind || detectedKind(entry);
 // An FTP test for the plan and its score: "FTP" in the name, or any workout of the kind test (by its name or picked).
@@ -167,10 +177,15 @@ export function detectedKind(entry) {
     const restLaps = guessed ? 0 : entry.laps.filter((lap) => lap.intensity === "recovery" || lap.intensity === "rest").length;
     // Interval laps, even when every one is work, as in a stroke-rate fartlek; older entries show them by their targets.
     // Laps split by intervals guessed from the data (or kept before that was told) leave it to the data below.
-    const intervalLaps = (entry.intervalLaps && entry.intervalLapsGiven) || entry.laps.filter((lap) => lap.target != null).length >= 2;
+    const intervalLaps = (entry.intervalLaps && entry.intervalLapsGiven) || (!guessed && entry.laps.filter((lap) => lap.target != null).length >= 2);
     // A test by "FTP" in its name, as in "FTP test 5 min"; a route with "test" or "ramp" in its name is none.
     if (/\bftp\b/i.test(entry.name ?? "")) kinds.set(entry, "test");
-    else kinds.set(entry, intervalLaps || restLaps >= 2 || clearRests(entry) >= 2 ? "intervals" : "steady");
+    else if (intervalLaps || restLaps >= 2) kinds.set(entry, "intervals");
+    // A fartlek by its name, whatever easier stretches the data shows.
+    else if (/fartlek/i.test(entry.name ?? "")) kinds.set(entry, "fartlek");
+    else if (clearRests(entry) >= 2) kinds.set(entry, "intervals");
+    // Changes of pace without clear rests: a fartlek, by a stroke rate that keeps changing (or named so).
+    else kinds.set(entry, /stroke\s*rate/i.test(entry.name ?? "") || cadenceSpread(entry) >= fartlekSpread ? "fartlek" : "steady");
   }
   return kinds.get(entry);
 }

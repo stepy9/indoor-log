@@ -57,6 +57,7 @@
   /* One colour per workout type, wherever a type shows: the diary, its plan, the comparison list, the training. */
   --kind-steady: var(--compare-1);
   --kind-intervals: var(--compare-2);
+  --kind-fartlek: color-mix(in srgb, var(--compare-2) 50%, var(--compare-5));
   --kind-tempo: var(--compare-3);
   --kind-test: var(--compare-4);
   --kind-race: var(--compare-5);

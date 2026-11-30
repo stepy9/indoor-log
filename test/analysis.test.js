@@ -174,3 +174,14 @@ test("laps split by intervals guessed from a steady ride leave it steady; given 
   assert.equal(workoutKind(steady), "steady");
   assert.equal(workoutKind({ ...steady, intervalLapsGiven: true }), "intervals");
 });
+
+test("a fartlek by its name or a stroke rate that keeps changing, a steady ride's stays steady", () => {
+  const ride = (cadence, name = "Lake") => {
+    const base = { ...entry(), name, laps: [] };
+    base.records = { ...base.records, power: base.records.seconds.map(() => 150), cadence: base.records.seconds.map(cadence) };
+    return base;
+  };
+  assert.equal(workoutKind(ride(() => 22)), "steady");
+  assert.equal(workoutKind(ride((second) => (Math.floor(second / 60) % 2 ? 28 : 20))), "fartlek");
+  assert.equal(workoutKind(ride(() => 22, "10 min Stroke Rate Fartlek #1")), "fartlek");
+});
