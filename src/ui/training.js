@@ -8,7 +8,7 @@ import { bestAverage, workoutKind } from "../analysis.js";
 import { addDays, dayKey, weekNumber } from "../diary.js";
 import { ftpOn, ftpSourceOn } from "../fitness.js";
 import { adherenceShare, dayStreak, fatigueByFeel, ftpFromTest, workoutFromName, routeSuggestions, workoutSuggestions, weekScore, lastMondays, longestMinutesByWeek, weekAdherence, zoneTwoTrend } from "../training.js";
-import { drawPlanCard, kindWeeks, longestWeeks, plannedText, scoreBadge, weekDistance } from "./diary.js";
+import { drawPlanCard, kindWeeks, longestWeeks, plannedGuide, plannedShort, plannedSteps, plannedText, scoreBadge, weekDistance } from "./diary.js";
 import { lastFtpTyped, planNotes, trainingPlan } from "./fitness.js";
 import { anyTraining, hasTraining, planLog, planStart, scoreFor, zoneTwoWatts } from "./score.js";
 import { addFtpRecord, currentFtp, dismiss, dismissed, openSettings, ownPlans, settingsFor } from "./settings.js";
@@ -411,10 +411,12 @@ function todayCard(result, scored, fatigue, entries, settings) {
     );
     main.append(later);
   } else if (showing) {
-    main.append(
-      node("strong", { class: "training-today-title" }, t(`scorePlanned_${showing.type}`)),
-      node("p", { class: "training-today-text" }, plannedText(result.plan, result.sport, showing.type, { detail: true })),
-    );
+    // In short with its course and the guidance in rows, as the week's plan shows it; the others in words.
+    const guide = plannedGuide(result.plan, result.sport, showing.type);
+    const steps = plannedSteps(result.plan, result.sport, showing.type);
+    main.append(node("strong", { class: "training-today-title" }, (guide && plannedShort(result.plan, showing.type)) || t(`scorePlanned_${showing.type}`)));
+    if (steps?.length) main.append(workoutProfile(steps));
+    main.append(guide ?? node("p", { class: "training-today-text" }, plannedText(result.plan, result.sport, showing.type, { detail: true })));
     const alternative = extraFor(result.plan.kinomap, showing);
     if (alternative) main.append(node("p", { class: "field-note" }, t("trainingAlternative", { name: alternative })));
     const suggestions = showing.type === "usual" || showing.type === "long" ? suggestionsButton(result, entries, showing.type) : null;

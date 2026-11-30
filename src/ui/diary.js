@@ -100,7 +100,7 @@ function plannedWords(plan, sport, type, detail) {
 
 // A planned day in short: the kind and its distance, intervals by the Kinomap workout's name (else their repeats);
 // null when the full text is short anyway. The full text goes in the tooltip.
-function plannedShort(plan, type) {
+export function plannedShort(plan, type) {
   const km = (value) => displayNumber(value, value % 1 ? 1 : 0);
   if (type === "usual") return t("planShortUsual", { km: km(plan.usual.km) });
   if (type === "long") return t("planShortLong", { from: km(plan.long.fromKm), to: km(plan.long.toKm) });
@@ -118,7 +118,7 @@ function plannedIntervalSteps(plan) {
 }
 
 // A planned day's guidance as tooltip rows, each with a dot in the colour of its part (as the workout's course).
-function plannedTip(plan, sport, type, title) {
+export function plannedTip(plan, sport, type, title) {
   const level = (value) => (value == null ? null : Array.isArray(value) ? (value[0] === value[1] ? `${value[0]}` : `${value[0]}–${value[1]}`) : `${value}`);
   const parts = [];
   if (type === "usual" || type === "long") {
@@ -138,6 +138,28 @@ function plannedTip(plan, sport, type, title) {
   } else return null;
   const missing = type === "intervals" && plan.kinomap && !plan.kinomap.intervals ? t("planKinomapMissing", { name: `Intervaly ${plan.kinomap.wanted}` }) : null;
   return { total: title, detail: missing, parts };
+}
+
+// The course of a planned day's workout: its Kinomap workout's steps, else for intervals the plan's; null for others.
+export function plannedSteps(plan, sport, type) {
+  const own = plan.kinomap?.[type] ? ownPlans(sport)[plan.kinomap[type]] : null;
+  return own?.length ? own : type === "intervals" ? plannedIntervalSteps(plan) : null;
+}
+
+// A planned day's guidance shown in full, as the tooltip's rows: a dot in the part's colour, the label, the value.
+export function plannedGuide(plan, sport, type) {
+  const tip = plannedTip(plan, sport, type, "");
+  if (!tip) return null;
+  const box = Object.assign(document.createElement("div"), { className: "plan-guide" });
+  if (tip.detail) box.append(Object.assign(document.createElement("p"), { className: "field-note", textContent: tip.detail }));
+  for (const { label, value, color } of tip.parts) {
+    const row = Object.assign(document.createElement("div"), { className: "diary-tooltip-row" });
+    const swatch = Object.assign(document.createElement("i"), { className: "compare-swatch" });
+    if (color) swatch.style.background = color;
+    row.append(swatch, Object.assign(document.createElement("span"), { textContent: label }), Object.assign(document.createElement("strong"), { textContent: value ?? "" }));
+    box.append(row);
+  }
+  return box;
 }
 
 // This week's plan as a checklist: each training day marked done by its workouts (with their scores when given),
@@ -180,8 +202,7 @@ export function drawPlanCard(card, result, { scores = null, withNextStep = false
       const cellText = Object.assign(document.createElement("span"), { className: "diary-plan-text" });
       if (short) {
         cellText.append(Object.assign(document.createElement("span"), { textContent: swapped ? `⇄ ${short}` : short }));
-        const own = plan.kinomap?.[item.type] ? ownPlans(sport)[plan.kinomap[item.type]] : null;
-        const steps = own?.length ? own : item.type === "intervals" ? plannedIntervalSteps(plan) : null;
+        const steps = plannedSteps(plan, sport, item.type);
         if (steps?.length) cellText.append(workoutProfile(steps));
         const tip = plannedTip(plan, sport, item.type, short);
         if (tip) row.append(richTip(cellText, swapNote ? [tip, { total: swapNote }] : tip));

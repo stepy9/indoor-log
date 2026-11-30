@@ -1745,6 +1745,8 @@ input.is-invalid[aria-invalid="true"], input.is-invalid[aria-invalid="true"]:foc
 .suggest-open:hover { background: var(--surface-2); }
 .suggest-open .workout-profile { max-width: none; }
 .diary-plan-text > .workout-profile { max-width: 220px; }
+.plan-guide { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; max-width: 360px; font-variant-numeric: tabular-nums; }
+.training-today-title + .workout-profile { max-width: 360px; height: 8px; }
 
 /* Phones: Compare holds two activities, so its tables fit: the cells wrap (a long "main benefit" no longer widens the
    table and pushes the values out of sight), the names take a third of the width and the cells sit closer. */
