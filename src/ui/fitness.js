@@ -287,6 +287,10 @@ export function planNotes(plan) {
     ...(plan.taper ? [t(`nextTaper_${plan.taper}`, { day: dayText(plan.goal, { weekday: "short", day: "numeric", month: "numeric" }) })] : []),
     ...plan.holds.map((hold) => t(`nextHold_${hold}`)),
     ...(plan.tooHard ? [t("nextTooHard")] : []),
+    ...(plan.trimmed?.long || plan.trimmed?.intervals ? [t("nextTrimmed", {
+      km: plan.weekKm,
+      what: [plan.trimmed.long ? t("nextTrimmedLong", { count: plan.trimmed.long }) : null, plan.trimmed.intervals ? t("nextTrimmedIntervals", { count: plan.trimmed.intervals }) : null].filter(Boolean).join(t("nextTrimmedAnd")),
+    })] : []),
     ...(plan.focus ? [t(`nextFocus_${plan.focus}`)] : []),
   ].map((text) => node("p", { class: "field-note fitness-next-note" }, text));
 }
