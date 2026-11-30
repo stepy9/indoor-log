@@ -663,8 +663,8 @@ export function testPart(entry, minutes) {
 // A week in short, monday to sunday: the planned days ridden of those planned, the distance and time ridden, the
 // best workout by its score and the sets done on the mat. rides: [{ day, meters, seconds, score }]; planned: { day:
 // plan item }; mat: { day: [{ minutes }] }. { planned, kept, km, minutes, rides, best: { day, score } | null,
-// matSets, matMinutes }.
-export function weekRecap(monday, rides, planned = {}, mat = {}) {
+// matSets, matMinutes, feel: the mean of the days felt (1–5) or null }. feel: { day: 1–5 }.
+export function weekRecap(monday, rides, planned = {}, mat = {}, feel = {}) {
   const days = Array.from({ length: 7 }, (_, index) => addDays(monday, index));
   const inWeek = rides.filter((ride) => days.includes(ride.day));
   const plannedDays = days.filter((day) => planned[day]);
@@ -679,5 +679,6 @@ export function weekRecap(monday, rides, planned = {}, mat = {}) {
     best: best ? { day: best.day, score: best.score } : null,
     matSets: sets.length,
     matMinutes: sets.reduce((sum, set) => sum + (set.minutes ?? 0), 0),
+    feel: ((values) => (values.length ? Math.round((values.reduce((sum, value) => sum + value, 0) / values.length) * 10) / 10 : null))(days.map((day) => feel[day]).filter((value) => value >= 1)),
   };
 }

@@ -311,6 +311,12 @@ test("recoveryNeed: offers recovery when the form is deep below zero", () => {
 test("recoveryNeed: offers recovery after a day well over the usual load", () => {
   assert.deepEqual(recoveryNeed([loadDay("2026-11-28", 30, 40, 40), loadDay("2026-11-29", 90, 41, 47), loadDay("2026-11-30", 0, 41, 50)], "2026-11-30"), { reason: "hardDay", minutes: 15 });
 });
+test("recoveryNeed: a poor feel asks for recovery, the form first", () => {
+  const ordinary = [loadDay("2026-11-28", 40, 40, 40), loadDay("2026-11-29", 45, 40, 41), loadDay("2026-11-30", 0, 40, 42)];
+  assert.deepEqual(recoveryNeed(ordinary, "2026-11-30", 2), { reason: "lowFeel", minutes: 15 });
+  assert.equal(recoveryNeed(ordinary, "2026-11-30", 3), null);
+  assert.equal(recoveryNeed([loadDay("2026-11-29", 40, 50, 60), loadDay("2026-11-30", 0, 50, 75)], "2026-11-30", 1).reason, "lowForm");
+});
 test("recoveryNeed: nothing on an ordinary day or without today", () => {
   assert.equal(recoveryNeed([loadDay("2026-11-28", 40, 40, 40), loadDay("2026-11-29", 45, 40, 41), loadDay("2026-11-30", 0, 40, 42)], "2026-11-30"), null);
   assert.equal(recoveryNeed([loadDay("2026-11-29", 0, 40, 90)], "2026-11-30"), null);

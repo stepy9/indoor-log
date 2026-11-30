@@ -59,7 +59,7 @@ export function normalizeSettings(settings) {
 // so a device that has not set anything up cannot wipe what another has. The excuses are the exception: removing
 // the last one empties them on purpose (as undoing the last swap does), so there the later change wins, blank or not.
 const clearable = new Set(["trainingExcuses", "trainingSwaps", "routinePlan", "routineSaved"]);
-const dayLogs = new Set(["strengthLog", "warmupLog", "routineLog"]);
+const dayLogs = new Set(["strengthLog", "warmupLog", "routineLog", "feelLog"]);
 
 // The histories of two sides joined (see history.js), each value now in force set as the one of the joined history.
 // A value without a history comes from the newer side unless it is blank there and filled on the older: as with the

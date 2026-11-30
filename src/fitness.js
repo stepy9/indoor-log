@@ -258,14 +258,16 @@ export function loadHistory(entries, settings, timeZone, lastDay) {
   return days;
 }
 
-// Whether today asks for a recovery set on the mat, from the load history ending today: "lowForm" when the form
-// is deep below zero (fatigue well over fitness), else "hardDay" when yesterday's load stood well over the usual.
+// Whether today asks for a recovery set on the mat, from the load history ending today and the feel entered for
+// today (1–5): "lowForm" when the form
+// is deep below zero (fatigue well over fitness), else "lowFeel" when the day feels poor (2 or less), else "hardDay" when yesterday's load stood well over the usual.
 // { reason, minutes } or null.
-export function recoveryNeed(history, today) {
+export function recoveryNeed(history, today, feel = null) {
   const now = history.at(-1);
   if (!now || now.day !== today) return null;
   const before = history.at(-2);
   if (now.form < -Math.max(15, 0.3 * (before?.fitness ?? 0))) return { reason: "lowForm", minutes: 20 };
+  if (feel != null && feel <= 2) return { reason: "lowFeel", minutes: 15 };
   if (before && before.load >= 50 && before.load >= 1.5 * (history.at(-3)?.fitness ?? 0)) return { reason: "hardDay", minutes: 15 };
   return null;
 }

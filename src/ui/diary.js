@@ -15,6 +15,7 @@ import { workoutProfile } from "./workouts.js";
 import { hrvDays, hrvOn } from "../hrv.js";
 import { shortSleepHours, sleepParts } from "../sleep.js";
 import { checkNumber, markField } from "./validate.js";
+import { feelLog, feelValues, setFeel } from "./feel.js";
 import { kindsOfWeek, kmByKindByWeek, weekKmByKind } from "../plan.js";
 import { planLog, planStart } from "./score.js";
 import { hoverTip, infoHint, richTip, tipOn } from "./info.js";
@@ -1161,7 +1162,32 @@ function renderReminders() {
     }
     tile.append(head, note, controls);
     return tile;
+  }), feelTile());
+}
+
+// How today feels, 1 to 5 in one click; the same one again takes it off.
+function feelTile() {
+  const today = todayKey(zone);
+  const value = feelLog()[today] || null;
+  const tile = document.createElement("div");
+  tile.className = "diary-reminder";
+  const head = document.createElement("div");
+  head.className = "diary-reminder-head";
+  head.append(Object.assign(document.createElement("strong"), { textContent: t("body_feel") }), Object.assign(document.createElement("span"), { textContent: value ? t(`feelDay_${value}`) : t("bodyNone") }));
+  const note = Object.assign(document.createElement("div"), { className: "diary-reminder-age", textContent: value && value <= 2 ? t("feelDayLow") : t("feelDayAsk") });
+  const buttons = document.createElement("div");
+  buttons.className = "segmented";
+  buttons.setAttribute("role", "group");
+  buttons.setAttribute("aria-label", t("body_feel"));
+  buttons.append(...feelValues.map((level) => {
+    const item = Object.assign(document.createElement("button"), { type: "button", textContent: String(level) });
+    item.setAttribute("aria-pressed", String(level === value));
+    item.setAttribute("aria-label", t(`feelDay_${level}`));
+    item.addEventListener("click", () => { setFeel(today, level); renderReminders(); });
+    return item;
   }));
+  tile.append(head, note, buttons);
+  return tile;
 }
 
 const unitNode = (text) => Object.assign(document.createElement("span"), { className: "diary-reminder-unit", textContent: text });

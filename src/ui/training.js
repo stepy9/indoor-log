@@ -13,6 +13,7 @@ import { lastFtpTyped, planNotes, trainingPlan } from "./fitness.js";
 import { anyTraining, hasTraining, planLog, planStart, scoreFor, zoneTwoWatts } from "./score.js";
 import { addFtpRecord, currentFtp, dismiss, dismissed, kinomapIds, openSettings, ownPlans, routeVideos, setRouteVideo, settingsFor } from "./settings.js";
 import { inputDialog } from "./confirm.js";
+import { feelLog } from "./feel.js";
 import { routeVideo } from "../kinomap-videos.js";
 import { saveDefaults, savedDefaults, settingsChanged } from "./preferences.js";
 import { byId, dayFormat, displayNumber, locale, sportLabel, t, zone } from "./context.js";
@@ -178,12 +179,13 @@ function daysWorkouts(entries, day, sport) {
 // The week in one line above its days: the plan kept, what was ridden, the best workout and the mat.
 function recapLine(scored, log, monday) {
   const rides = scored.map((item) => ({ day: item.day, meters: item.entry.summary?.distance ?? 0, seconds: item.entry.summary?.timerSeconds ?? 0, score: item.result?.score ?? null }));
-  const recap = weekRecap(monday, rides, log, routineLog());
+  const recap = weekRecap(monday, rides, log, routineLog(), feelLog());
   const time = recap.minutes >= 60 ? `${Math.floor(recap.minutes / 60)} h ${recap.minutes % 60} min` : `${recap.minutes} min`;
   const parts = [
     ...(recap.planned ? [t("weekRecapKept", { kept: recap.kept, planned: recap.planned })] : []),
     ...(recap.rides ? [t("weekRecapRidden", { rides: recap.rides, km: displayNumber(recap.km, 1), time })] : []),
     ...(recap.best ? [t("weekRecapBest", { day: dayFormat(recap.best.day, { weekday: "short" }), score: recap.best.score })] : []),
+    ...(recap.feel != null ? [t("weekRecapFeel", { feel: displayNumber(recap.feel, 1) })] : []),
     ...(recap.matSets ? [t("weekRecapMat", { minutes: recap.matMinutes, sets: recap.matSets })] : []),
   ];
   return node("p", { class: "field-note week-recap" }, parts.join(" · "));
@@ -477,7 +479,7 @@ function todayCard(result, scored, fatigue, entries, settings) {
   const strength = strengthBlock(now, { type: item?.status === "planned" && !excused[now] ? item.type : null, taper: result.plan.taper ?? null });
   if (strength) extra(t("exercisesStrength"), strength);
   // A set on the mat any day: mobility, flexibility or yin, and what of it was done today.
-  extra(t("routineTitle"), routineBlock(now, { recovery: recoveryNeed(loadHistory(entries, settings, zone, now), now) }));
+  extra(t("routineTitle"), routineBlock(now, { recovery: recoveryNeed(loadHistory(entries, settings, zone, now), now, feelLog()[now] || null) }));
   if (result.plan.minimal && showing && !done && !showing.type.startsWith("ftpTest")) {
     const minimal = result.plan.kinomap?.minimal;
     extra(t("trainingLeast"), node("p", { class: "field-note" }, t("planMinimalShort", { minutes: result.plan.minimal.minutes }) + (minimal ? ` ${t("planKinomap", { name: minimal })}.` : "")));

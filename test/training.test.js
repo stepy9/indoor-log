@@ -356,6 +356,7 @@ test("weekRecap: the plan kept, the rides, the best and the mat over a week", ()
   ];
   const planned = { "2026-11-23": { type: "usual" }, "2026-11-25": { type: "intervals" }, "2026-11-28": { type: "long" } };
   const mat = { "2026-11-24": [{ minutes: 15 }], "2026-11-29": [{ minutes: 10 }, { minutes: 5 }] };
-  assert.deepEqual(weekRecap("2026-11-23", rides, planned, mat), { planned: 3, kept: 2, km: 15.5, minutes: 80, rides: 2, best: { day: "2026-11-25", score: 92 }, matSets: 3, matMinutes: 30 });
-  assert.deepEqual(weekRecap("2026-12-07", rides), { planned: 0, kept: 0, km: 0, minutes: 0, rides: 0, best: null, matSets: 0, matMinutes: 0 });
+  assert.deepEqual(weekRecap("2026-11-23", rides, planned, mat), { planned: 3, kept: 2, km: 15.5, minutes: 80, rides: 2, best: { day: "2026-11-25", score: 92 }, matSets: 3, matMinutes: 30, feel: null });
+  assert.equal(weekRecap("2026-11-23", rides, planned, mat, { "2026-11-23": 4, "2026-11-24": 2, "2026-11-26": 0, "2026-11-30": 1 }).feel, 3);
+  assert.deepEqual(weekRecap("2026-12-07", rides), { planned: 0, kept: 0, km: 0, minutes: 0, rides: 0, best: null, matSets: 0, matMinutes: 0, feel: null });
 });
