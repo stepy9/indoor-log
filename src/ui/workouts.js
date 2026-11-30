@@ -258,7 +258,9 @@ export function workoutList(names, plans, notes, ids, write) {
       const row = node("div", { class: "workout-row" });
       const text = node("div", { class: "workout-row-text" });
       const title = ids[name] ? node("a", { href: kinomapLink(ids[name]), target: "_blank", rel: "noopener", class: "workout-link" }, name) : name;
-      text.append(node("strong", {}, title), node("span", { class: "field-note" }, steps.length ? t("workoutSummary", { count: steps.length, total: formatDuration(total(steps)) }) : t("workoutNoSteps")));
+      const strong = node("strong");
+      strong.append(title);
+      text.append(strong, node("span", { class: "field-note" }, steps.length ? t("workoutSummary", { count: steps.length, total: formatDuration(total(steps)) }) : t("workoutNoSteps")));
       if (steps.length) text.append(workoutProfile(steps));
       const edit = node("button", { type: "button", class: "outline-button" }, t(steps.length ? "edit" : "workoutAddSteps"));
       edit.addEventListener("click", () => open({ name, steps, note: notes[name], kinomapId: ids[name], taken: names.filter((other) => other !== name).map((other) => other.toLowerCase()) }, (result) => {

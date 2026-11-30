@@ -415,7 +415,9 @@ function todayCard(result, scored, fatigue, entries, settings) {
     const guide = plannedGuide(result.plan, result.sport, showing.type);
     const steps = plannedSteps(result.plan, result.sport, showing.type);
     const short = guide ? plannedShort(result.plan, showing.type) : null;
-    main.append(node("strong", { class: "training-today-title" }, short ? plannedName(result.plan, result.sport, showing.type, short) : t(`scorePlanned_${showing.type}`)));
+    const heading = node("strong", { class: "training-today-title" });
+    heading.append(short ? plannedName(result.plan, result.sport, showing.type, short) : t(`scorePlanned_${showing.type}`));
+    main.append(heading);
     if (steps?.length) main.append(workoutProfile(steps));
     main.append(guide ?? node("p", { class: "training-today-text" }, plannedText(result.plan, result.sport, showing.type, { detail: true })));
     const alternative = extraFor(result.plan.kinomap, showing);
