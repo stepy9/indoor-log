@@ -258,6 +258,18 @@ export function loadHistory(entries, settings, timeZone, lastDay) {
   return days;
 }
 
+// Whether today asks for a recovery set on the mat, from the load history ending today: "lowForm" when the form
+// is deep below zero (fatigue well over fitness), else "hardDay" when yesterday's load stood well over the usual.
+// { reason, minutes } or null.
+export function recoveryNeed(history, today) {
+  const now = history.at(-1);
+  if (!now || now.day !== today) return null;
+  const before = history.at(-2);
+  if (now.form < -Math.max(15, 0.3 * (before?.fitness ?? 0))) return { reason: "lowForm", minutes: 20 };
+  if (before && before.load >= 50 && before.load >= 1.5 * (history.at(-3)?.fitness ?? 0)) return { reason: "hardDay", minutes: 15 };
+  return null;
+}
+
 // The average daily load of the last 28 days, the load a plan expects until its rest.
 const recentAverage = (history) => {
   const recent = history.slice(-28);

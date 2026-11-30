@@ -6,7 +6,7 @@ import { dayRich, routineBlock } from "./routine.js";
 import { sessionRich, strengthBlock, strengthLog, stretchBlock, warmupBlock, warmupLog } from "./recovery.js";
 import { bestAverage, workoutKind } from "../analysis.js";
 import { addDays, dayKey, weekNumber } from "../diary.js";
-import { ftpOn, ftpSourceOn } from "../fitness.js";
+import { ftpOn, ftpSourceOn, loadHistory, recoveryNeed } from "../fitness.js";
 import { adherenceShare, dayStreak, fatigueByFeel, ftpFromTest, periodSummary, kinomapActivityLink, kinomapLink, kinomapVideoIdFrom, kinomapVideoLink, workoutFromName, routeSuggestions, workoutSuggestions, weekScore, lastMondays, longestMinutesByWeek, weekAdherence, zoneTwoTrend } from "../training.js";
 import { drawPlanCard, kindWeeks, longestWeeks, plannedGuide, plannedName, plannedShort, plannedSteps, plannedText, scoreBadge, weekDistance } from "./diary.js";
 import { lastFtpTyped, planNotes, trainingPlan } from "./fitness.js";
@@ -463,7 +463,7 @@ function todayCard(result, scored, fatigue, entries, settings) {
   const strength = strengthBlock(now, { type: item?.status === "planned" && !excused[now] ? item.type : null, taper: result.plan.taper ?? null });
   if (strength) extra(t("exercisesStrength"), strength);
   // A set on the mat any day: mobility, flexibility or yin, and what of it was done today.
-  extra(t("routineTitle"), routineBlock(now));
+  extra(t("routineTitle"), routineBlock(now, { recovery: recoveryNeed(loadHistory(entries, settings, zone, now), now) }));
   if (result.plan.minimal && showing && !done && !showing.type.startsWith("ftpTest")) {
     const minimal = result.plan.kinomap?.minimal;
     extra(t("trainingLeast"), node("p", { class: "field-note" }, t("planMinimalShort", { minutes: result.plan.minimal.minutes }) + (minimal ? ` ${t("planKinomap", { name: minimal })}.` : "")));

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { criticalPower, ftpSuggestion, ftpTimeline, forSport, activityLoad, decoupling, estimateFtp, estimateMaxHeartRate, formState, formSummary, freshInDays, goalForecast, goalPlan, heartRateLoad, loadHistory, normalizedPower, powerCurve, weightOn, timeInZones, primaryBenefit, workKilojoules, aerobicEffect, withoutHeartRateDropouts, withCleanHeartRate, heartRateOf, trainingFocus, focusAdvice } from "../src/fitness.js";
+import { criticalPower, ftpSuggestion, ftpTimeline, forSport, activityLoad, decoupling, estimateFtp, estimateMaxHeartRate, formState, formSummary, freshInDays, goalForecast, goalPlan, heartRateLoad, loadHistory, normalizedPower, powerCurve, weightOn, timeInZones, primaryBenefit, workKilojoules, aerobicEffect, withoutHeartRateDropouts, withCleanHeartRate, heartRateOf, trainingFocus, focusAdvice, recoveryNeed } from "../src/fitness.js";
 
 // A steady workout at 1 Hz: power and heart rate from the functions given, each of the second.
 function entry({ minutes = 60, power = () => 200, heartRate = () => 150, startMs = Date.UTC(2026, 9, 1, 8), sport = "cycling", laps = [] } = {}) {
@@ -302,4 +302,17 @@ test("the output at a set heart rate takes workouts within 6 bpm, scaled by thei
   assert.equal(outputAtHeartRate(null, 140), null);
   assert.equal(commonHeartRate([{ heart: 131 }, { heart: 139 }, { heart: 141 }, { heart: 158 }]), 135);
   assert.equal(commonHeartRate([]), null);
+});
+
+const loadDay = (d, load, fitness, fatigue) => ({ day: d, load, fitness, fatigue, form: fitness - fatigue });
+test("recoveryNeed: offers recovery when the form is deep below zero", () => {
+  assert.deepEqual(recoveryNeed([loadDay("2026-11-29", 40, 50, 60), loadDay("2026-11-30", 0, 50, 75)], "2026-11-30"), { reason: "lowForm", minutes: 20 });
+});
+test("recoveryNeed: offers recovery after a day well over the usual load", () => {
+  assert.deepEqual(recoveryNeed([loadDay("2026-11-28", 30, 40, 40), loadDay("2026-11-29", 90, 41, 47), loadDay("2026-11-30", 0, 41, 50)], "2026-11-30"), { reason: "hardDay", minutes: 15 });
+});
+test("recoveryNeed: nothing on an ordinary day or without today", () => {
+  assert.equal(recoveryNeed([loadDay("2026-11-28", 40, 40, 40), loadDay("2026-11-29", 45, 40, 41), loadDay("2026-11-30", 0, 40, 42)], "2026-11-30"), null);
+  assert.equal(recoveryNeed([loadDay("2026-11-29", 0, 40, 90)], "2026-11-30"), null);
+  assert.equal(recoveryNeed([], "2026-11-30"), null);
 });

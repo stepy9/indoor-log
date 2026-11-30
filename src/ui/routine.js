@@ -586,10 +586,18 @@ export function setupRoutine() {
 }
 
 // For the Training tab's day: the set planned for it with a button running it (until one of its style is done),
-// what was done, and a button choosing any set.
-export function routineBlock(day = todayKey(zone)) {
+// what was done, and a button choosing any set. recovery: { reason, minutes } from the load, offering a yin set
+// until a yin one is done that day.
+export function routineBlock(day = todayKey(zone), { recovery = null } = {}) {
   const block = element("div", "warmup-block");
   const done = routineLog()[day] ?? [];
+  if (recovery && !done.some((item) => item.style === "yin")) {
+    const set = buildRoutine({ style: "yin", area: "all", minutes: recovery.minutes, day });
+    block.append(element("p", "field-note", t(recovery.reason === "lowForm" ? "routineRecoveryLowForm" : "routineRecoveryHardDay")));
+    const head = element("div", "warmup-head");
+    head.append(button("outline-button warmup-button", t("routineRecovery", { what: setText(set) }), () => playSet(set, day)));
+    block.append(head);
+  }
   // Each set planned for the day, a button running it, until one of its style (a saved one: of its name) is logged.
   for (const planned of plannedRoutines(routinePlan(), day)) {
     const set = plannedSet(planned, day);
