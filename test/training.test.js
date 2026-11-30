@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { routeVideo } from "../src/kinomap-videos.js";
-import { periodSummary, kinomapIdFrom, kinomapVideoIdFrom, kinomapVideoLink, withAddedWorkouts, adherenceShare, dayStreak, defaultKinomapWorkouts, ftpFromTest, workoutFromName, fatigueByFeel, pickWorkouts, recentlyUnwell, routeSuggestions, setExcuse, workoutSuggestions, effortsInName, weekScore, lastMondays, logPlan, longestMinutesByWeek, plannedDay, scoreWorkout, timeInRange, testPart, planForName, defaultKinomapPlans, segmentsFromSteps, stepsFromSegments, stepsFromCreator, weekAdherence, zoneTwoTrend } from "../src/training.js";
+import { weekRecap, periodSummary, kinomapIdFrom, kinomapVideoIdFrom, kinomapVideoLink, withAddedWorkouts, adherenceShare, dayStreak, defaultKinomapWorkouts, ftpFromTest, workoutFromName, fatigueByFeel, pickWorkouts, recentlyUnwell, routeSuggestions, setExcuse, workoutSuggestions, effortsInName, weekScore, lastMondays, logPlan, longestMinutesByWeek, plannedDay, scoreWorkout, timeInRange, testPart, planForName, defaultKinomapPlans, segmentsFromSteps, stepsFromSegments, stepsFromCreator, weekAdherence, zoneTwoTrend } from "../src/training.js";
 
 const plan = {
   usual: { minutes: 13 },
@@ -346,4 +346,16 @@ test("periodSummary sums a period up to today or its end, by week too", () => {
   assert.deepEqual([sum.km, sum.rides, sum.planned, sum.done, sum.score], [8, 3, 3, 2, 85]);
   assert.deepEqual(sum.weeks.map((week) => [week.monday, week.km, week.rides]), [["2026-12-07", 5.5, 2], ["2026-12-14", 2.5, 1]]);
   assert.equal(periodSummary({ start: "2026-12-07", end: "2027-03-31" }, rides, log, "2027-05-01").to, "2027-03-31");
+});
+
+test("weekRecap: the plan kept, the rides, the best and the mat over a week", () => {
+  const rides = [
+    { day: "2026-11-23", meters: 10000, seconds: 3000, score: 80 },
+    { day: "2026-11-25", meters: 5500, seconds: 1800, score: 92 },
+    { day: "2026-11-30", meters: 9000, seconds: 2700, score: 99 },
+  ];
+  const planned = { "2026-11-23": { type: "usual" }, "2026-11-25": { type: "intervals" }, "2026-11-28": { type: "long" } };
+  const mat = { "2026-11-24": [{ minutes: 15 }], "2026-11-29": [{ minutes: 10 }, { minutes: 5 }] };
+  assert.deepEqual(weekRecap("2026-11-23", rides, planned, mat), { planned: 3, kept: 2, km: 15.5, minutes: 80, rides: 2, best: { day: "2026-11-25", score: 92 }, matSets: 3, matMinutes: 30 });
+  assert.deepEqual(weekRecap("2026-12-07", rides), { planned: 0, kept: 0, km: 0, minutes: 0, rides: 0, best: null, matSets: 0, matMinutes: 0 });
 });

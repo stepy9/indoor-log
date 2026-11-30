@@ -659,3 +659,25 @@ export function testPart(entry, minutes) {
   const halves = sums.every(([, count]) => count) ? sums.map(([sum, count]) => sum / count) : null;
   return { minutes: (to - from) / 60, halves };
 }
+
+// A week in short, monday to sunday: the planned days ridden of those planned, the distance and time ridden, the
+// best workout by its score and the sets done on the mat. rides: [{ day, meters, seconds, score }]; planned: { day:
+// plan item }; mat: { day: [{ minutes }] }. { planned, kept, km, minutes, rides, best: { day, score } | null,
+// matSets, matMinutes }.
+export function weekRecap(monday, rides, planned = {}, mat = {}) {
+  const days = Array.from({ length: 7 }, (_, index) => addDays(monday, index));
+  const inWeek = rides.filter((ride) => days.includes(ride.day));
+  const plannedDays = days.filter((day) => planned[day]);
+  const best = inWeek.filter((ride) => ride.score != null).reduce((top, ride) => (!top || ride.score > top.score ? ride : top), null);
+  const sets = days.flatMap((day) => mat[day] ?? []);
+  return {
+    planned: plannedDays.length,
+    kept: plannedDays.filter((day) => inWeek.some((ride) => ride.day === day)).length,
+    km: inWeek.reduce((sum, ride) => sum + (ride.meters ?? 0), 0) / 1000,
+    minutes: Math.round(inWeek.reduce((sum, ride) => sum + (ride.seconds ?? 0), 0) / 60),
+    rides: inWeek.length,
+    best: best ? { day: best.day, score: best.score } : null,
+    matSets: sets.length,
+    matMinutes: sets.reduce((sum, set) => sum + (set.minutes ?? 0), 0),
+  };
+}

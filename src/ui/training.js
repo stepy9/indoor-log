@@ -2,12 +2,12 @@ import { cleanEntries } from "./entries.js";
 import { mean } from "../stats.js";
 import { node, svgNode } from "./dom.js";
 import { dayMs, noon, todayKey } from "../dates.js";
-import { dayRich, routineBlock } from "./routine.js";
+import { dayRich, routineBlock, routineLog } from "./routine.js";
 import { sessionRich, strengthBlock, strengthLog, stretchBlock, warmupBlock, warmupLog } from "./recovery.js";
 import { bestAverage, workoutKind } from "../analysis.js";
 import { addDays, dayKey, weekNumber } from "../diary.js";
 import { ftpOn, ftpSourceOn, loadHistory, recoveryNeed } from "../fitness.js";
-import { adherenceShare, dayStreak, fatigueByFeel, ftpFromTest, periodSummary, kinomapActivityLink, kinomapLink, kinomapVideoIdFrom, kinomapVideoLink, workoutFromName, routeSuggestions, workoutSuggestions, weekScore, lastMondays, longestMinutesByWeek, weekAdherence, zoneTwoTrend } from "../training.js";
+import { adherenceShare, dayStreak, fatigueByFeel, ftpFromTest, periodSummary, kinomapActivityLink, kinomapLink, kinomapVideoIdFrom, kinomapVideoLink, workoutFromName, routeSuggestions, workoutSuggestions, weekRecap, weekScore, lastMondays, longestMinutesByWeek, weekAdherence, zoneTwoTrend } from "../training.js";
 import { drawPlanCard, kindWeeks, longestWeeks, plannedGuide, plannedName, plannedShort, plannedSteps, plannedText, scoreBadge, weekDistance } from "./diary.js";
 import { lastFtpTyped, planNotes, trainingPlan } from "./fitness.js";
 import { anyTraining, hasTraining, planLog, planStart, scoreFor, zoneTwoWatts } from "./score.js";
@@ -175,6 +175,20 @@ function daysWorkouts(entries, day, sport) {
 // Last week day by day, as the week's plan shows this one: each day ridden ticked with its score and workouts,
 // a planned day not ridden with what was planned, a free day left out; over it the week's score and distance.
 // { list, summary }, or null for a week with nothing ridden or planned.
+// The week in one line above its days: the plan kept, what was ridden, the best workout and the mat.
+function recapLine(scored, log, monday) {
+  const rides = scored.map((item) => ({ day: item.day, meters: item.entry.summary?.distance ?? 0, seconds: item.entry.summary?.timerSeconds ?? 0, score: item.result?.score ?? null }));
+  const recap = weekRecap(monday, rides, log, routineLog());
+  const time = recap.minutes >= 60 ? `${Math.floor(recap.minutes / 60)} h ${recap.minutes % 60} min` : `${recap.minutes} min`;
+  const parts = [
+    ...(recap.planned ? [t("weekRecapKept", { kept: recap.kept, planned: recap.planned })] : []),
+    ...(recap.rides ? [t("weekRecapRidden", { rides: recap.rides, km: displayNumber(recap.km, 1), time })] : []),
+    ...(recap.best ? [t("weekRecapBest", { day: dayFormat(recap.best.day, { weekday: "short" }), score: recap.best.score })] : []),
+    ...(recap.matSets ? [t("weekRecapMat", { minutes: recap.matMinutes, sets: recap.matSets })] : []),
+  ];
+  return node("p", { class: "field-note week-recap" }, parts.join(" · "));
+}
+
 function lastWeek(scored, workouts, log, sport) {
   const now = todayKey(zone);
   const excused = excuses();
@@ -652,7 +666,7 @@ function drawWeek(week, { result, scored, sport, last, log, workouts }) {
     const side = node("div", { class: "diary-plan-side" });
     const body = node("div", { class: "diary-plan-body" });
     const list = node("div", {});
-    list.append(last.list);
+    list.append(recapLine(scored, log, lastMondays(todayKey(zone), 2)[0]), last.list);
     body.append(list, side);
     week.replaceChildren(head(), body);
     const width = Math.max(240, Math.round(side.getBoundingClientRect().width) || 320);
