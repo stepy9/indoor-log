@@ -7,11 +7,12 @@ import { sessionRich, strengthBlock, strengthLog, stretchBlock, warmupBlock, war
 import { bestAverage, workoutKind } from "../analysis.js";
 import { addDays, dayKey, weekNumber } from "../diary.js";
 import { ftpOn, ftpSourceOn } from "../fitness.js";
-import { adherenceShare, dayStreak, fatigueByFeel, ftpFromTest, kinomapLink, workoutFromName, routeSuggestions, workoutSuggestions, weekScore, lastMondays, longestMinutesByWeek, weekAdherence, zoneTwoTrend } from "../training.js";
+import { adherenceShare, dayStreak, fatigueByFeel, ftpFromTest, kinomapActivityLink, kinomapLink, kinomapVideoIdFrom, kinomapVideoLink, workoutFromName, routeSuggestions, workoutSuggestions, weekScore, lastMondays, longestMinutesByWeek, weekAdherence, zoneTwoTrend } from "../training.js";
 import { drawPlanCard, kindWeeks, longestWeeks, plannedGuide, plannedName, plannedShort, plannedSteps, plannedText, scoreBadge, weekDistance } from "./diary.js";
 import { lastFtpTyped, planNotes, trainingPlan } from "./fitness.js";
 import { anyTraining, hasTraining, planLog, planStart, scoreFor, zoneTwoWatts } from "./score.js";
-import { addFtpRecord, currentFtp, dismiss, dismissed, kinomapIds, openSettings, ownPlans, settingsFor } from "./settings.js";
+import { addFtpRecord, currentFtp, dismiss, dismissed, kinomapIds, openSettings, ownPlans, routeVideos, setRouteVideo, settingsFor } from "./settings.js";
+import { inputDialog } from "./confirm.js";
 import { saveDefaults, savedDefaults, settingsChanged } from "./preferences.js";
 import { byId, dayFormat, displayNumber, locale, sportLabel, t, zone } from "./context.js";
 import { infoHint, richTip } from "./info.js";
@@ -248,7 +249,7 @@ function weekHead(title, shown, weeks, onPick, badge = null) {
 // and the FTP test, those ridden longest ago first; for workouts not made yet, the way to the creator. A small
 // button with a play mark that opens them in a dialog, out of the way of the day's text.
 function suggestionsButton(result, entries, type) {
-  const rides = entries.map((entry) => ({ name: entry.name.replace(/^Kinomap - /, ""), km: (entry.summary?.distance ?? 0) / 1000, day: dayKey(entry.startMs, zone), kind: workoutKind(entry), workout: /\bftp\b/i.test(entry.name ?? "") }));
+  const rides = entries.map((entry) => ({ name: entry.name.replace(/^Kinomap - /, ""), km: (entry.summary?.distance ?? 0) / 1000, day: dayKey(entry.startMs, zone), kind: workoutKind(entry), workout: /\bftp\b/i.test(entry.name ?? ""), activity: entry.kinomapActivity ?? null }));
   const plan = result.plan;
   // The creator's workouts are no routes, even the steady ones.
   const made = new Set([...(plan.kinomap?.extras ?? []), plan.kinomap?.minimal].filter(Boolean));
@@ -257,7 +258,7 @@ function suggestionsButton(result, entries, type) {
   const steady = type === "usual" || type === "long";
   const range = type === "long" ? [plan.long.fromKm, plan.long.toKm] : [plan.usual.km * 0.9, plan.usual.km * 1.1];
   const items = steady
-    ? routeSuggestions(rides, range, 5).map((route) => ({ name: route.name, note: t("suggestRouteNote", { km: displayNumber(Math.round(route.km * 10) / 10, 1), last: when(route.last) }), exact: route.km >= range[0] - 0.05 && route.km <= range[1] + 0.05 }))
+    ? routeSuggestions(rides, range, 5).map((route) => ({ name: route.name, route: true, activity: route.activity, note: t("suggestRouteNote", { km: displayNumber(Math.round(route.km * 10) / 10, 1), last: when(route.last) }), exact: route.km >= range[0] - 0.05 && route.km <= range[1] + 0.05 }))
     : workoutSuggestions(rides, type, 5, plan.intervals).map((workout) => ({ name: workout.name, note: t("suggestWorkoutNote", { last: when(workout.last) }), exact: workout.exact || type !== "intervals" }));
   if (steady && !items.length && !(plan.kinomap?.extras ?? []).length) return null;
   const button = node("button", { type: "button", class: "outline-button training-suggest-button" });
@@ -276,12 +277,34 @@ function suggestionsButton(result, entries, type) {
     // One of the own Kinomap workouts shows its course and opens its steps in the settings; a route is only named.
     const plans = ownPlans(result.sport);
     const ids = kinomapIds(result.sport);
-    const suggestion = (name, note, exact) => {
+    const videos = routeVideos(result.sport);
+    const link = (href, text) => node("a", { href, target: "_blank", rel: "noopener", class: "workout-link" }, text);
+    // A route's links: its video when its link is kept, else the last ride in Kinomap (its video one click on);
+    // a button to keep or change the video's link.
+    const routeLinks = (item) => {
+      const box = node("span", { class: "suggest-links field-note" });
+      if (videos[item.name]) box.append(link(kinomapVideoLink(videos[item.name]), t("suggestVideo")));
+      else if (item.activity) box.append(link(kinomapActivityLink(item.activity), t("suggestLastRide")));
+      const set = node("button", { type: "button", class: "link-button" }, t(videos[item.name] ? "suggestVideoChange" : "suggestVideoAdd"));
+      set.addEventListener("click", async () => {
+        const typed = await inputDialog({ title: t("suggestVideoTitle", { name: item.name }), text: t("suggestVideoNote"), label: t("suggestVideoLabel"), value: videos[item.name] ? kinomapVideoLink(videos[item.name]) : "", placeholder: "https://www.kinomap.com/en-us/browse/watch/889418", ok: t("save"), check: (text) => kinomapVideoIdFrom(text) !== null });
+        if (typed == null) return;
+        const id = kinomapVideoIdFrom(typed);
+        setRouteVideo(result.sport, item.name, id);
+        if (id) videos[item.name] = id;
+        else delete videos[item.name];
+        box.replaceWith(routeLinks(item));
+      });
+      box.append(set);
+      return box;
+    };
+    const suggestion = (name, note, exact, item = {}) => {
       const row = node("li", { class: exact ? "is-exact" : "" });
       const steps = plans[name] ?? [];
       const parts = [node("strong", {}, name), ...(note ? [node("span", { class: "field-note" }, note)] : []), ...(steps.length ? [workoutProfile(steps)] : [])];
       if (!steps.length) {
         row.append(...parts);
+        if (item.route) row.append(routeLinks(item));
         return row;
       }
       const open = node("button", { type: "button", class: "suggest-open", "data-tip": t("edit") });
@@ -297,7 +320,7 @@ function suggestionsButton(result, entries, type) {
       return row;
     };
     const list = node("ul", { class: "suggest-list" });
-    for (const item of items) list.append(suggestion(item.name, item.note, item.exact));
+    for (const item of items) list.append(suggestion(item.name, item.note, item.exact, item));
     const body = [node("p", { class: "field-note" }, intro)];
     if (items.length) body.push(list);
     // For a change instead of a steady workout: the workouts made that the plan does not lay out itself.

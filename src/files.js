@@ -32,6 +32,11 @@ export function cleanTitle(title) {
     .replace(/^[\s_\-–—.,:;|]+|[\s_\-–—,:;|]+$/gu, "");
 }
 
+// The ride's activity number in Kinomap, from its export's name ("…--27147357.tcx"), or null.
+export function kinomapActivityId(fileName) {
+  return String(fileName ?? "").match(/--(\d+)\.(tcx|pwx)$/i)?.[1] ?? null;
+}
+
 // Identifies a Kinomap recording across folders: its activity number, or the file name without one.
 export function kinomapExportKey(fileName) {
   const name = String(fileName ?? "");

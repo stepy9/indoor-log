@@ -294,12 +294,14 @@ export function routeSuggestions(rides, range, count = 3) {
   const routes = new Map();
   for (const ride of rides) {
     if (ride.kind !== "steady" || !ride.name || !(ride.km > 0) || ride.workout) continue;
-    const route = routes.get(ride.name) ?? { name: ride.name, kms: [], last: "" };
+    const route = routes.get(ride.name) ?? { name: ride.name, kms: [], last: "", activity: null };
     route.kms.push(ride.km);
     if (ride.day > route.last) route.last = ride.day;
+    // The latest ride known in Kinomap, for a link to it.
+    if (ride.activity && (!route.activityDay || ride.day >= route.activityDay)) Object.assign(route, { activity: ride.activity, activityDay: ride.day });
     routes.set(ride.name, route);
   }
-  const list = [...routes.values()].map((route) => ({ name: route.name, km: Math.max(...route.kms), last: route.last }));
+  const list = [...routes.values()].map((route) => ({ name: route.name, km: Math.max(...route.kms), last: route.last, activity: route.activity }));
   const fits = list.filter((route) => route.km >= range[0] - 0.05 && route.km <= range[1] + 0.05).sort((a, b) => a.last.localeCompare(b.last));
   if (fits.length) return fits.slice(0, count);
   const middle = (range[0] + range[1]) / 2;
@@ -432,6 +434,19 @@ export function kinomapIdFrom(text) {
   if (/^\d+$/.test(value)) return value;
   return value.match(/kinomap\.com\/.*?workout\/(?:create\/)?(\d+)/i)?.[1] ?? null;
 }
+
+// A Kinomap video's id from what was typed: the id itself or a link to it ("…/browse/watch/889418");
+// "" for nothing typed, null for neither.
+export function kinomapVideoIdFrom(text) {
+  const value = String(text ?? "").trim();
+  if (!value) return "";
+  if (/^\d+$/.test(value)) return value;
+  return value.match(/kinomap\.com\/.*?watch\/(\d+)/i)?.[1] ?? null;
+}
+
+// The pages of a Kinomap video and of a ride in Kinomap.
+export const kinomapVideoLink = (id) => `https://www.kinomap.com/en-us/browse/watch/${id}`;
+export const kinomapActivityLink = (id) => `https://www.kinomap.com/en-us/browse/training-log/${id}`;
 
 // The page of a Kinomap workout.
 export const kinomapLink = (id) => `https://www.kinomap.com/en-us/browse/workout/${id}`;

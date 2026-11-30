@@ -1,5 +1,5 @@
 import { showToast } from "./toast.js";
-import { fitFileName, kinomapExportKey } from "../files.js";
+import { fitFileName, kinomapActivityId, kinomapExportKey } from "../files.js";
 import { elements, setNotice, state, t } from "./context.js";
 import { downloadFile } from "./dom.js";
 import { entryFromWorkout } from "../library.js";
@@ -83,13 +83,13 @@ export async function exportFit() {
         throw error;
       }
       rememberExport(kinomapExportKey(state.kinomapFile?.name));
-      await rememberWorkout(state.result, elements.workoutKind.value, { ...trainerSettings(), edited: state.editingEntry });
+      await rememberWorkout(state.result, elements.workoutKind.value, { ...trainerSettings(), edited: state.editingEntry, kinomapActivity: kinomapActivityId(state.kinomapFile?.name) });
       showToast(t("savedAs", { filename: savedName }));
       return true;
     }
     const { saved, fallbackMessage } = await saveFit(state.result.fitBytes, filename, state.outputDirectoryHandle);
     rememberExport(kinomapExportKey(state.kinomapFile?.name));
-    await rememberWorkout(state.result, elements.workoutKind.value, { ...trainerSettings(), edited: state.editingEntry });
+    await rememberWorkout(state.result, elements.workoutKind.value, { ...trainerSettings(), edited: state.editingEntry, kinomapActivity: kinomapActivityId(state.kinomapFile?.name) });
     if (saved) showToast(t("savedBesideFiles"));
     else if (fallbackMessage) setNotice(t("saveFallbackStarted", { message: fallbackMessage }));
     else showToast(t("downloadStarted", { filename }));

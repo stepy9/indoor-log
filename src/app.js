@@ -7,7 +7,7 @@ import { buildWorkout, decodeGarminFit, defaultFeel, defaultLapDistance, default
 import { segmentsFromSteps } from "./training.js";
 import { buildBatchWorkout, planBatch } from "./batch.js";
 import { checkWorkout } from "./checks.js";
-import { collectDirectoryFiles, fitFileName, kinomapExportKey, titleFromKinomapFileName } from "./files.js";
+import { collectDirectoryFiles, fitFileName, kinomapActivityId, kinomapExportKey, titleFromKinomapFileName } from "./files.js";
 import { renderBatchTabs } from "./ui/batch.js";
 import { drawChart, isTrimMode, setTrimMode, setupChartLegend, setupChartTrim } from "./ui/chart.js";
 import { rememberWorkout, renderKindOptions, setupLibrary } from "./ui/library.js";
@@ -466,7 +466,7 @@ async function exportBatch(targetDirectory = null) {
       const { saved } = await saveFit(workout.fitBytes, fitFileName(workout.activityName, t("fallbackActivity"), workout.startMs), targetDirectory ?? item.directoryHandle);
       counts[saved ? "saved" : "downloaded"] += 1;
       rememberExport(kinomapExportKey(item.kinomapFile.name));
-      await rememberWorkout(workout, settings.workoutKind, { trainer: trainer?.name, resistance });
+      await rememberWorkout(workout, settings.workoutKind, { trainer: trainer?.name, resistance, kinomapActivity: kinomapActivityId(item.kinomapFile.name) });
       Object.assign(item, { status: null, failure: null, exported: true, selected: false });
     } catch (error) {
       counts.failed += 1;

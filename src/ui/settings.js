@@ -938,6 +938,18 @@ function kinomapBlock(sport) {
   return block;
 }
 
+// The Kinomap videos of the routes ridden, by route name ({ name: id }); setRouteVideo keeps one ("" takes it out).
+export function routeVideos(sport) {
+  return savedSport(sport).plan?.kinomapVideos ?? {};
+}
+export function setRouteVideo(sport, name, id) {
+  const { prefs, writePlan } = planPrefs(sport);
+  const videos = { ...prefs.kinomapVideos };
+  if (id) videos[name] = id;
+  else delete videos[name];
+  writePlan({ kinomapVideos: Object.keys(videos).length ? videos : null });
+}
+
 // The sport's workouts' Kinomap ids by name: the ones made for the plan, then the ones saved ("" a removed one).
 export function kinomapIds(sport, prefs = savedSport(sport).plan ?? {}) {
   return Object.fromEntries(Object.entries({ ...defaultKinomapIds[sport], ...prefs.kinomapIds }).filter(([, id]) => id));

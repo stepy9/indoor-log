@@ -159,10 +159,12 @@ export function mergeDuplicates(existing, incoming) {
     const resistance = !winner.resistance && loser.resistance ? { resistance: loser.resistance } : null;
     // Knowing its FIT is in Dropbox outlives the recording too.
     const backup = !winner.fitBackup && loser.fitBackup ? { fitBackup: loser.fitBackup } : null;
+    // So does the ride's number in Kinomap, its link.
+    const activity = !winner.kinomapActivity && loser.kinomapActivity ? { kinomapActivity: loser.kinomapActivity } : null;
     const lapLevels = loser.laps?.some((lap) => lap.resistance) && !winner.laps?.some((lap) => lap.resistance) && winner.laps?.length === loser.laps.length
       ? { laps: winner.laps.map((lap, lapIndex) => (loser.laps[lapIndex].resistance ? { ...lap, resistance: loser.laps[lapIndex].resistance } : lap)) }
       : null;
-    kept[index] = kind || name || trainer || resistance || lapLevels || backup ? { ...winner, ...kind, ...name, ...trainer, ...resistance, ...lapLevels, ...backup } : winner;
+    kept[index] = kind || name || trainer || resistance || lapLevels || backup || activity ? { ...winner, ...kind, ...name, ...trainer, ...resistance, ...lapLevels, ...backup, ...activity } : winner;
   }
   const keptIds = new Set(kept.map((entry) => entry.id));
   const existingById = new Map(existing.map((entry) => [entry.id, entry]));
