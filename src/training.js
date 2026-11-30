@@ -347,7 +347,7 @@ export function ftpFromTest(tests, typedFrom) {
 
 // The Kinomap creator's workouts made for the plan, by name; a sport's list starts from these until changed.
 export const defaultKinomapWorkouts = {
-  rowing: ["FTP test 5 min", "FTP test 20 min", "Intervaly 4x2 min", "Intervaly 5x2 min", "Intervaly 6x2 min", "Intervaly 7x2 min", "Intervaly 8x2 min", "Pyramida 1-2-3-2-1 min", "Progrese 30 min", "Technika tempo záběrů 20 min", "Minimální jízda 10 min"],
+  rowing: ["FTP test 5 min", "FTP test 20 min", "Intervaly 2x2 min", "Intervaly 3x2 min", "Intervaly 4x2 min", "Intervaly 5x2 min", "Intervaly 6x2 min", "Intervaly 7x2 min", "Intervaly 8x2 min", "Pyramida 1-2-3-2-1 min", "Progrese 30 min", "Technika tempo záběrů 20 min", "Minimální jízda 10 min"],
 };
 
 // The steps of the user's own Kinomap workouts, by name: Kinomap Creator keeps no types, nor a cadence for rowing,
@@ -364,6 +364,13 @@ export const defaultKinomapPlans = {
       step(600, 37, null, "warmup"), step(60, 44, null, "active"), step(60, 30, null, "recovery"), step(60, 44, null, "active"), step(60, 30, null, "recovery"),
       step(60, 44, null, "active"), step(300, 30, null, "recovery"), step(300, 44, null, "active"), step(600, 44, null, "active"), step(300, 44, null, "active"),
       step(480, 37, null, "cooldown"),
+    ],
+    "Intervaly 2x2 min": [
+      step(600, 37, null, "warmup"), step(120, 75, null, "active"), step(120, 30, null, "recovery"), step(120, 75, null, "active"), step(300, 37, null, "cooldown"),
+    ],
+    "Intervaly 3x2 min": [
+      step(600, 37, null, "warmup"), step(120, 75, null, "active"), step(120, 30, null, "recovery"), step(120, 75, null, "active"), step(120, 30, null, "recovery"),
+      step(120, 75, null, "active"), step(300, 37, null, "cooldown"),
     ],
     "Intervaly 4x2 min": [
       step(600, 37, null, "warmup"), step(120, 75, null, "active"), step(120, 30, null, "recovery"), step(120, 75, null, "active"), step(120, 30, null, "recovery"),
@@ -408,11 +415,25 @@ export const defaultKinomapPlans = {
   },
 };
 
+// Workouts made for the plan after a sport's list may have been saved: added to a saved list when missing, before
+// its first interval workout, with their steps and notes (a saved one of the name kept).
+export const addedKinomapWorkouts = { rowing: ["Intervaly 2x2 min", "Intervaly 3x2 min"] };
+export function withAddedWorkouts(sport, names, plans, notes) {
+  const added = (addedKinomapWorkouts[sport] ?? []).filter((name) => !names.includes(name));
+  if (!added.length) return { names, plans, notes };
+  const at = names.findIndex((name) => /^intervaly/i.test(name));
+  const merged = at < 0 ? [...names, ...added] : [...names.slice(0, at), ...added, ...names.slice(at)];
+  const pick = (from) => Object.fromEntries(added.filter((name) => from?.[sport]?.[name]).map((name) => [name, from[sport][name]]));
+  return { names: merged, plans: { ...pick(defaultKinomapPlans), ...plans }, notes: { ...pick(defaultKinomapNotes), ...notes } };
+}
+
 // The descriptions of those workouts as written in Kinomap Creator, by name, shown with their steps.
 export const defaultKinomapNotes = {
   rowing: {
     "FTP test 5 min": "Test maximálního výkonu na 5 minut (pro odhad FTP).\nOdpor drž po celý test stejný (stupeň 7), výkon zvyšuj tempem a silou záběru, 24–30 záběrů/min.\nRozjezdy svižně, ne naplno.\n5 min NAPLNO: start kolem 130–150 W, rovnoměrně, poslední minuta na doraz.\nNejez těsně před jízdou, měj pití a hrudní pás na tep.",
     "FTP test 20 min": "Test FTP: 20 minut naplno, FTP = 95 % průměrného výkonu.\nOdpor drž po celý test stejný (stupeň 7), výkon zvyšuj tempem a silou záběru, 24–28 záběrů/min.\nRozjezdy v tempu, které chceš držet v testu.\n20 min NAPLNO: prvních 5 min kolem 110–120 W opatrně, pak drž, posledních 5 min přidej.\nLepší začít pomaleji a zrychlit než odpadnout v půlce.\n2–3 dny po testu A, odpočatý, nejez těsně před jízdou.",
+    "Intervaly 2x2 min": "Intervaly: 2 × 2 min svižně, mezi nimi 2 min volně.\nÚseky svižně, ale ať zvládneš oba; odpočinek opravdu volně.\nOdpor: úseky stupeň 11, odpočinky stupeň 5, rozjetí a vyjetí stupeň 6. Výkon drž tempem a silou záběru.\nCíl úseků zhruba 100–110 W (upřesní se po FTP testu).",
+    "Intervaly 3x2 min": "Intervaly: 3 × 2 min svižně, mezi nimi 2 min volně.\nÚseky svižně, ale ať zvládneš všechny; odpočinky opravdu volně.\nOdpor: úseky stupeň 11, odpočinky stupeň 5, rozjetí a vyjetí stupeň 6. Výkon drž tempem a silou záběru.\nCíl úseků zhruba 100–110 W (upřesní se po FTP testu).",
     "Intervaly 4x2 min": "Intervaly: 4 × 2 min svižně, mezi nimi 2 min volně.\nÚseky svižně, ale ať zvládneš všechny; odpočinky opravdu volně.\nOdpor: úseky stupeň 11, odpočinky stupeň 5, rozjetí a vyjetí stupeň 6. Výkon drž tempem a silou záběru.\nCíl úseků zhruba 100–110 W (upřesní se po FTP testu).",
     "Intervaly 5x2 min": "Intervaly: 5 × 2 min svižně, mezi nimi 2 min volně.\nÚseky svižně, ale ať zvládneš všechny; odpočinky opravdu volně.\nOdpor: úseky stupeň 11, odpočinky stupeň 5, rozjetí a vyjetí stupeň 6. Výkon drž tempem a silou záběru.\nCíl úseků zhruba 100–110 W (upřesní se po FTP testu).",
     "Intervaly 6x2 min": "Intervaly: 6 × 2 min svižně, mezi nimi 2 min volně.\nÚseky svižně, ale ať zvládneš všechny; odpočinky opravdu volně.\nOdpor: úseky stupeň 11, odpočinky stupeň 5, rozjetí a vyjetí stupeň 6. Výkon drž tempem a silou záběru.\nCíl úseků zhruba 100–110 W (upřesní se po FTP testu).",

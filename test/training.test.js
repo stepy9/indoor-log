@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { adherenceShare, dayStreak, defaultKinomapWorkouts, ftpFromTest, workoutFromName, fatigueByFeel, pickWorkouts, recentlyUnwell, routeSuggestions, setExcuse, workoutSuggestions, effortsInName, weekScore, lastMondays, logPlan, longestMinutesByWeek, plannedDay, scoreWorkout, timeInRange, testPart, planForName, defaultKinomapPlans, segmentsFromSteps, stepsFromSegments, stepsFromCreator, weekAdherence, zoneTwoTrend } from "../src/training.js";
+import { withAddedWorkouts, adherenceShare, dayStreak, defaultKinomapWorkouts, ftpFromTest, workoutFromName, fatigueByFeel, pickWorkouts, recentlyUnwell, routeSuggestions, setExcuse, workoutSuggestions, effortsInName, weekScore, lastMondays, logPlan, longestMinutesByWeek, plannedDay, scoreWorkout, timeInRange, testPart, planForName, defaultKinomapPlans, segmentsFromSteps, stepsFromSegments, stepsFromCreator, weekAdherence, zoneTwoTrend } from "../src/training.js";
 
 const plan = {
   usual: { minutes: 13 },
@@ -281,4 +281,14 @@ test("the time in a range leaves out the warm-up and dropouts and comes as share
   assert.deepEqual(shares, { below: 100 / 300, inside: 150 / 300, above: 50 / 300 });
   assert.equal(timeInRange(seconds.slice(0, 40), values.slice(0, 40), [128, 142]), null);
   assert.equal(plannedDay("usual", { ...plan, cadence: [20, 24], startWatts: 95 }).cadence[1], 24);
+});
+
+test("withAddedWorkouts puts the interval workouts made since into a saved list, before its first intervals", () => {
+  const { names, plans, notes } = withAddedWorkouts("rowing", ["FTP test 5 min", "Intervaly 4x2 min", "Moje"], { "Intervaly 3x2 min": [{ seconds: 1 }] }, {});
+  assert.deepEqual(names, ["FTP test 5 min", "Intervaly 2x2 min", "Intervaly 3x2 min", "Intervaly 4x2 min", "Moje"]);
+  assert.equal(plans["Intervaly 2x2 min"].filter((step) => step.intensity === "active").length, 2);
+  assert.deepEqual(plans["Intervaly 3x2 min"], [{ seconds: 1 }]);
+  assert.match(notes["Intervaly 3x2 min"], /3 × 2 min/);
+  const full = ["Intervaly 2x2 min", "Intervaly 3x2 min"];
+  assert.equal(withAddedWorkouts("rowing", full, {}, {}).names, full);
 });

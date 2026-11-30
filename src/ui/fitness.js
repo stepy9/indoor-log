@@ -14,7 +14,7 @@ import { bodyHistory, goalOn, addFtpRecord, currentFtp, dismiss, dismissed, open
 import { addDays, dayKey, weekNumber } from "../diary.js";
 import { anyTraining, hasTraining, keepPlan, planLog } from "./score.js";
 import { excuses, swaps } from "./excuse.js";
-import { defaultKinomapWorkouts, pickWorkouts, recentlyUnwell } from "../training.js";
+import { defaultKinomapWorkouts, pickWorkouts, recentlyUnwell, withAddedWorkouts } from "../training.js";
 import { regularity } from "../regularity.js";
 import { goalFor, yearProgress } from "../year-goal.js";
 import { busiestBand, strokeBands, strokeDistance } from "../technique.js";
@@ -222,7 +222,8 @@ export function trainingPlan(entries, chosen = "all") {
 
 // The names of the sport's workouts in the Kinomap creator: as typed in the Training section, else the ones made.
 export function kinomapWorkouts(settings, sport) {
-  return settings.sports[sport]?.plan?.kinomapWorkouts ?? defaultKinomapWorkouts[sport] ?? [];
+  const saved = settings.sports[sport]?.plan?.kinomapWorkouts;
+  return saved ? withAddedWorkouts(sport, saved, {}, {}).names : defaultKinomapWorkouts[sport] ?? [];
 }
 
 // The sport's training settings for the plan, with the weekly volume.

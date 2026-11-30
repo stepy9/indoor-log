@@ -16,7 +16,7 @@ import { shortSleepHours, sleepParts } from "../sleep.js";
 import { checkNumber, markField } from "./validate.js";
 import { kindsOfWeek, kmByKindByWeek, weekKmByKind } from "../plan.js";
 import { planLog, planStart } from "./score.js";
-import { hoverTip, infoHint, tipOn } from "./info.js";
+import { hoverTip, infoHint, richTip, tipOn } from "./info.js";
 import { sessionParts } from "./recovery.js";
 import { doneCards } from "./routine.js";
 import { anyTraining, hasTraining, scoreFor } from "./score.js";
@@ -109,6 +109,37 @@ function plannedShort(plan, type) {
   return null;
 }
 
+// The interval workout's steps as the plan asks for them, for its course when Kinomap has none of that name:
+// ten minutes to warm up, the repeats with their rests, five to cool down.
+function plannedIntervalSteps(plan) {
+  const { repeats, minutes, rest } = plan.intervals;
+  const work = Array.from({ length: repeats }, (_, index) => [{ seconds: minutes * 60, intensity: "active" }, ...(index < repeats - 1 ? [{ seconds: rest * 60, intensity: "recovery" }] : [])]).flat();
+  return [{ seconds: 600, intensity: "warmup" }, ...work, { seconds: 300, intensity: "cooldown" }];
+}
+
+// A planned day's guidance as tooltip rows, each with a dot in the colour of its part (as the workout's course).
+function plannedTip(plan, sport, type, title) {
+  const level = (value) => (value == null ? null : Array.isArray(value) ? (value[0] === value[1] ? `${value[0]}` : `${value[0]}–${value[1]}`) : `${value}`);
+  const parts = [];
+  if (type === "usual" || type === "long") {
+    const minutes = type === "long" ? plan.long.minutes : plan.usual.minutes;
+    parts.push({ label: t("planTipTime"), value: t("planTipMinutes", { minutes }) + (type === "long" ? ` · ${t("planTipEasy")}` : "") });
+    if (plan.steadyHeartRate) parts.push({ label: t("planTipHeart"), value: `${plan.steadyHeartRate[0]}–${plan.steadyHeartRate[1]}`, color: "var(--compare-3)" });
+    if (plan.startWatts) parts.push({ label: t("planTipStart"), value: `~${plan.startWatts} W`, color: "var(--compare-2)" });
+    if (plan.cadence) parts.push({ label: t("planTipCadence"), value: `${plan.cadence[0]}–${plan.cadence[1]} ${sport === "rowing" ? "SPM" : "RPM"}` });
+    if (plan.levels?.steady != null) parts.push({ label: t("planTipLevel"), value: level(plan.levels.steady) });
+  } else if (type === "intervals") {
+    const { repeats, minutes, rest, watts } = plan.intervals;
+    parts.push({ label: t("planTipWarmup"), value: t("planTipMinutes", { minutes: 10 }), color: "var(--compare-4)" });
+    parts.push({ label: t("planTipWork"), value: `${repeats}× ${t("planTipMinutes", { minutes })}${watts ? ` · ${watts[0]}–${watts[1]} W` : ""}`, color: "var(--compare-2)" });
+    parts.push({ label: t("planTipRest"), value: t("planTipMinutes", { minutes: rest }), color: "var(--compare-3)" });
+    parts.push({ label: t("planTipCooldown"), value: t("planTipMinutes", { minutes: 5 }), color: "var(--compare-1)" });
+    if (plan.levels?.intervals != null) parts.push({ label: t("planTipLevel"), value: level(plan.levels.intervals) });
+  } else return null;
+  const missing = type === "intervals" && plan.kinomap && !plan.kinomap.intervals ? t("planKinomapMissing", { name: `Intervaly ${plan.kinomap.wanted}` }) : null;
+  return { total: title, detail: missing, parts };
+}
+
 // This week's plan as a checklist: each training day marked done by its workouts (with their scores when given),
 // missed, or what is planned; beside it the week's distance and the longest workouts.
 // onSwap(day), when given, offers a swap on each day planned ahead; swappedWith(day) tells a day already swapped.
@@ -149,9 +180,12 @@ export function drawPlanCard(card, result, { scores = null, withNextStep = false
       const cellText = Object.assign(document.createElement("span"), { className: "diary-plan-text" });
       if (short) {
         cellText.append(Object.assign(document.createElement("span"), { textContent: swapped ? `⇄ ${short}` : short }));
-        const steps = plan.kinomap?.[item.type] ? ownPlans(sport)[plan.kinomap[item.type]] : null;
+        const own = plan.kinomap?.[item.type] ? ownPlans(sport)[plan.kinomap[item.type]] : null;
+        const steps = own?.length ? own : item.type === "intervals" ? plannedIntervalSteps(plan) : null;
         if (steps?.length) cellText.append(workoutProfile(steps));
-        row.append(hoverTip(cellText, [text, swapNote].filter(Boolean).join("\n")));
+        const tip = plannedTip(plan, sport, item.type, short);
+        if (tip) row.append(richTip(cellText, swapNote ? [tip, { total: swapNote }] : tip));
+        else row.append(hoverTip(cellText, [text, swapNote].filter(Boolean).join("\n")));
       } else {
         cellText.textContent = swapped ? `⇄ ${text}` : text;
         row.append(hoverTip(cellText, swapNote));
