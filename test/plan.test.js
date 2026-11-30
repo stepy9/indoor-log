@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { kindsOfWeek, plannedKm, kmByKindByWeek, longTires, nextWeekPlan, weekKmByKind, planRuleBreaks, longestByWeek, mondayOf, nextStep, steadyStartWatts, suggestedLevels, trainingDays, weekChecklist, weekPlan } from "../src/plan.js";
+import { kindsOfWeek, plannedKm, kmByKindByWeek, longTires, nextWeekPlan, weekKmByKind, planRuleBreaks, longestByWeek, mondayOf, nextStep, planStartDay, steadyStartWatts, suggestedLevels, trainingDays, weekChecklist, weekPlan } from "../src/plan.js";
 
 // Four 2 km steady rows a week of about 11 minutes, from 6 October 2026, and an interval workout each week.
 function weeks(count, { km = 2, decoupling = 2, hardShare = 0.1 } = {}) {
@@ -483,4 +483,17 @@ test("nextStep when unwell asks only for short easy rides, the week back to 60 %
   assert.equal(plan.intervals.max, 0);
   assert.equal(plan.intervals.due, false);
   assert.equal(plan.weekKm, 4.8);
+});
+
+test("planStartDay counts from the first workout after the last break of four weeks, or the day set", () => {
+  const ride = (day) => ({ day, km: 2, seconds: 660, kind: "steady" });
+  const old = [ride("2025-11-03"), ride("2025-11-10"), ride("2026-05-04")];
+  const now = [ride("2026-10-13"), ride("2026-10-20"), ride("2026-11-03"), ride("2026-11-17"), ride("2026-11-30")];
+  assert.equal(planStartDay([...old, ...now], "2026-11-30"), "2026-10-13");
+  assert.equal(planStartDay(now, "2026-11-30"), "2026-10-13");
+  assert.equal(planStartDay([...old, ...now], "2026-11-30", "2026-10-26"), "2026-10-26");
+  // The lighter week stays where it was with the old rides in.
+  const weeks4 = weeks(4);
+  const withOld = [...[0, 7, 14].map((offset) => ride(new Date(Date.parse("2026-03-02T12:00:00Z") + offset * 86_400_000).toISOString().slice(0, 10))), ...weeks4];
+  assert.equal(nextStep({ workouts: withOld, today: "2026-11-04" }).lighter, nextStep({ workouts: weeks4, today: "2026-11-04" }).lighter);
 });

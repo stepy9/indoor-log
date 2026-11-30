@@ -818,6 +818,22 @@ function trainingBlock(sport) {
   const block = node("div", { class: "settings-block" });
   const { prefs, writePlan } = planPrefs(sport);
   block.append(withTip(node("h4", {}, t("settingsTraining")), t("settingsTrainingNote")));
+  // The plan's first and last day: its weeks (every fourth one lighter) counted from the first, nothing laid out
+  // after the last. Empty: from the first workout after the last break of four weeks, and on with no end.
+  const span = node("div", { class: "settings-plan-span" });
+  const spanField = (key, label, value, tip) => {
+    const field = node("label", { class: "settings-field" });
+    field.append(withTip(node("span", {}, label), tip), dateField(`plan-${key}-${sport}`, value ?? null, (day) => {
+      writePlan({ [key]: day || null });
+      Object.assign(prefs, { [key]: day || null });
+    }));
+    return field;
+  };
+  span.append(
+    spanField("start", t("settingsPlanStart"), prefs.start, t("settingsPlanStartNote")),
+    spanField("end", t("settingsPlanEnd"), prefs.end, t("settingsPlanEndNote")),
+  );
+  block.append(span);
   // The time to train each week, in hours to the tenth, for the weekly summary to measure each week by.
   const weekly = node("label", { class: "settings-field settings-weekly" });
   // Number fields, so the arrows and the wheel step the value: half hours, whole kilometres.

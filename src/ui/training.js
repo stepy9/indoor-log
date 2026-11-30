@@ -607,6 +607,14 @@ function render() {
   const ftpCard = ftpTestCard(sport, view.entries.filter((entry) => entry.sport === sport), settings, openActivity);
   if (ftpCard) cards.push(ftpCard);
   const last = lastWeek(scored, workouts, log, sport);
+  const ended = !result ? settings.sports?.[sport]?.plan?.end ?? null : null;
+  if (ended && todayKey(zone) > ended) {
+    const card = node("section", { class: "card" });
+    const open = node("button", { type: "button", class: "link-button" }, t("trainingPlanEndedOpen"));
+    open.addEventListener("click", () => openSettings(sport, "plan"));
+    card.append(node("p", {}, t("trainingPlanEnded", { day: dayFormat(ended, { weekday: "short", day: "numeric", month: "numeric", year: "numeric" }) })), open);
+    cards.push(card);
+  }
   if (result?.checklist.length) cards.push(todayCard(result, scored, fatigue, view.entries.filter((entry) => entry.sport === sport), settings));
   const week = result?.checklist.length ? node("section", { class: "card diary-plan" }) : null;
   if (week) cards.push(week);

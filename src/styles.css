@@ -1740,6 +1740,7 @@ input.is-invalid[aria-invalid="true"], input.is-invalid[aria-invalid="true"]:foc
 
 /* The training's tips: one of the own workouts is a button opening its steps, with its course under its name. */
 .suggest-list li.is-workout { padding: 0; position: relative; }
+.settings-plan-span { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 4px 0 12px; }
 .suggest-links { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
 .suggest-kinomap { position: absolute; top: 8px; right: 30px; font-size: var(--fs-sm); color: var(--muted) !important; }
 .suggest-open { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 8px 30px 8px 10px; border: 0; border-radius: var(--radius-sm); color: var(--ink); background: transparent; font: inherit; text-align: left; cursor: pointer; position: relative; }

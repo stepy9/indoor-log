@@ -58,6 +58,20 @@ export function taperOf(monday, goal) {
   return days >= 0 && days <= 7 ? "final" : days > 7 && days <= 14 ? "first" : null;
 }
 
+// The day a plan counts its weeks from: the day set (by hand) when given, else the first workout after the last
+// break of four weeks or more (the first of all without one), today without any.
+export const planBreakDays = 28;
+export function planStartDay(workouts, today, start = null) {
+  if (start) return start;
+  const days = [...new Set(workouts.map((workout) => workout.day).filter((day) => day <= today))].sort();
+  if (!days.length) return today;
+  let first = days[0];
+  for (let index = 1; index < days.length; index += 1) {
+    if ((noon(days[index]) - noon(days[index - 1])) / dayMs >= planBreakDays) first = days[index];
+  }
+  return first;
+}
+
 export function nextStep({ workouts, form = 0, ramp = 0, ftp = null, today, focus = null, prefs = {}, lastFtpTest = null, unwell = false, hrvLow = false, shortSleep = false, illnessSigns = false, goal = null }) {
   const steady = workouts.filter((workout) => workout.kind === "steady" && workout.km > 0);
   const since = (days) => addDays(today, -days);
@@ -77,9 +91,10 @@ export function nextStep({ workouts, form = 0, ramp = 0, ftp = null, today, focu
   const lastWeekKm = kmOf(inWeek(lastMonday));
   const thisWeek = inWeek(thisMonday);
 
-  // Every fourth week of training is lighter (or as set, or never), counted from the first week with a workout,
-  // by a fifth (or the share set).
-  const firstMonday = mondayOf(workouts.reduce((first, workout) => (workout.day < first ? workout.day : first), today));
+  // Every fourth week of training is lighter (or as set, or never), counted from the plan's start, by a fifth (or
+  // the share set): the day set for it, else the first workout after the last break of four weeks or more, so
+  // older workouts imported later leave the weeks as they were.
+  const firstMonday = mondayOf(planStartDay(workouts, today, prefs.start));
   const weekNumber = Math.round((noon(thisMonday) - noon(firstMonday)) / (7 * dayMs));
   const every = Number.isInteger(prefs.lighterEvery) ? prefs.lighterEvery : 4;
   // A goal day ahead (today included) tapers the weeks before it, in place of a lighter week.
