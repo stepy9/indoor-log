@@ -161,9 +161,13 @@ export const isFtpTest = (entry) => /\bftp\b/i.test(entry.name ?? "") || workout
 // The kind the data and laps give, ignoring any hand-picked one.
 export function detectedKind(entry) {
   if (!kinds.has(entry)) {
-    const restLaps = entry.laps.filter((lap) => lap.intensity === "recovery" || lap.intensity === "rest").length;
+    // Laps split by intervals guessed from the data (or kept before that was told) carry guessed rests: the data
+    // below decides then.
+    const guessed = entry.intervalLaps && !entry.intervalLapsGiven;
+    const restLaps = guessed ? 0 : entry.laps.filter((lap) => lap.intensity === "recovery" || lap.intensity === "rest").length;
     // Interval laps, even when every one is work, as in a stroke-rate fartlek; older entries show them by their targets.
-    const intervalLaps = entry.intervalLaps || entry.laps.filter((lap) => lap.target != null).length >= 2;
+    // Laps split by intervals guessed from the data (or kept before that was told) leave it to the data below.
+    const intervalLaps = (entry.intervalLaps && entry.intervalLapsGiven) || entry.laps.filter((lap) => lap.target != null).length >= 2;
     // A test by "FTP" in its name, as in "FTP test 5 min"; a route with "test" or "ramp" in its name is none.
     if (/\bftp\b/i.test(entry.name ?? "")) kinds.set(entry, "test");
     else kinds.set(entry, intervalLaps || restLaps >= 2 || clearRests(entry) >= 2 ? "intervals" : "steady");

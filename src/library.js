@@ -36,6 +36,9 @@ export function entryFromWorkout(workout, { name = workout.activityName, savedAt
     exported,
     // Laps split by workout intervals make it an interval workout, whatever the laps' types.
     intervalLaps: (workout.segments?.length ?? 0) >= 2,
+    // Only laps split by intervals given (a saved workout's steps, or set by hand) tell the kind: the ones guessed
+    // from a steady ride's ups and downs would make it intervals too.
+    intervalLapsGiven: Boolean(workout.segmentsGiven),
     startMs: workout.startMs,
     endMs: workout.endMs,
     savedAt,

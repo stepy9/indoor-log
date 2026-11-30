@@ -166,3 +166,11 @@ test("only FTP in the name makes a test, not a route with test or ramp in it", a
   assert.notEqual(detectedKind(entry("Ramp to the lake")), "test");
   assert.notEqual(detectedKind(entry("Test ride Bled")), "test");
 });
+
+test("laps split by intervals guessed from a steady ride leave it steady; given ones make it intervals", () => {
+  const laps = [{ intensity: "active" }, { intensity: "recovery" }, { intensity: "active" }, { intensity: "recovery" }, { intensity: "active" }];
+  const steady = { ...entry(), laps, intervalLaps: true };
+  steady.records = { ...steady.records, power: steady.records.seconds.map(() => 200) };
+  assert.equal(workoutKind(steady), "steady");
+  assert.equal(workoutKind({ ...steady, intervalLapsGiven: true }), "intervals");
+});

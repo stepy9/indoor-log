@@ -628,6 +628,8 @@ export function buildWorkout(kinomap, fit = null, options = {}) {
   const fitBytes = encodeFit(resistanceRecords, summary, laps, startMs, endMs, timeZone, activityName, kinomap.sport, kinomap.subSport, steps, options.asWatch ?? true, resistanceLevels);
   return {
     mode: fit ? "merge" : "convert", records, startMs, endMs, summary, laps, lapDistance, activityName,
+    // Whether the segments were given (a saved workout's steps, or set by hand) rather than guessed from the data.
+    segmentsGiven: Boolean(byIntervals && options.segments?.length),
     segments, intervalSignal: byIntervals ? detected?.field ?? intervalSignal(records) : null,
     sourceWindow: { startMs: startMs - sourceShiftMs, endMs: endMs - sourceShiftMs },
     sport: kinomap.sport, subSport: kinomap.subSport, sportLabel: kinomap.sportLabel,
