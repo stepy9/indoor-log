@@ -9,7 +9,8 @@ import { saveDefaults, savedDefaults } from "./preferences.js";
 import { byId, dayFormat, displayNumber, formatDuration, sportLabel, t, zone } from "./context.js";
 import { kindLabel } from "./library.js";
 import { steadyGuide, trainingPlan, zoneGroups } from "./fitness.js";
-import { bodyHistory, bodyToday, enterBodyValue, settingsFor } from "./settings.js";
+import { bodyHistory, bodyToday, enterBodyValue, ownPlans, settingsFor } from "./settings.js";
+import { workoutProfile } from "./workouts.js";
 import { hrvDays, hrvOn } from "../hrv.js";
 import { shortSleepHours, sleepParts } from "../sleep.js";
 import { checkNumber, markField } from "./validate.js";
@@ -97,6 +98,17 @@ function plannedWords(plan, sport, type, detail) {
     : t("planUsual", { km: km(plan.usual.km), minutes: plan.usual.minutes }) + steady;
 }
 
+// A planned day in short: the kind and its distance, intervals by the Kinomap workout's name (else their repeats);
+// null when the full text is short anyway. The full text goes in the tooltip.
+function plannedShort(plan, type) {
+  const km = (value) => displayNumber(value, value % 1 ? 1 : 0);
+  if (type === "usual") return t("planShortUsual", { km: km(plan.usual.km) });
+  if (type === "long") return t("planShortLong", { from: km(plan.long.fromKm), to: km(plan.long.toKm) });
+  if (type === "intervals") return plan.kinomap?.intervals ?? t("planShortIntervals", { repeats: plan.intervals.repeats, minutes: plan.intervals.minutes });
+  if (type.startsWith("ftpTest") && plan.kinomap?.[type]) return plan.kinomap[type];
+  return null;
+}
+
 // This week's plan as a checklist: each training day marked done by its workouts (with their scores when given),
 // missed, or what is planned; beside it the week's distance and the longest workouts.
 // onSwap(day), when given, offers a swap on each day planned ahead; swappedWith(day) tells a day already swapped.
@@ -130,7 +142,21 @@ export function drawPlanCard(card, result, { scores = null, withNextStep = false
     const swapped = item.status === "planned" && !excuse ? swappedWith?.(item.day) : null;
     // A day ridden drawn by the caller when it can (its workouts opening their detail), else as text.
     if (item.status === "done" && doneCell) row.append(doneCell(item.day));
-    else row.append(hoverTip(Object.assign(document.createElement("span"), { className: "diary-plan-text", textContent: swapped ? `⇄ ${text}` : text }), swapped ? t("swappedWith", { day: dayFormat(swapped, { weekday: "short", day: "numeric", month: "numeric" }) }) : ""));
+    else {
+      const swapNote = swapped ? t("swappedWith", { day: dayFormat(swapped, { weekday: "short", day: "numeric", month: "numeric" }) }) : "";
+      // Ahead: the short name, a workout of Kinomap with its course under it, the rest in the tooltip.
+      const short = item.status === "planned" && !excuse ? plannedShort(plan, item.type) : null;
+      const cellText = Object.assign(document.createElement("span"), { className: "diary-plan-text" });
+      if (short) {
+        cellText.append(Object.assign(document.createElement("span"), { textContent: swapped ? `⇄ ${short}` : short }));
+        const steps = plan.kinomap?.[item.type] ? ownPlans(sport)[plan.kinomap[item.type]] : null;
+        if (steps?.length) cellText.append(workoutProfile(steps));
+        row.append(hoverTip(cellText, [text, swapNote].filter(Boolean).join("\n")));
+      } else {
+        cellText.textContent = swapped ? `⇄ ${text}` : text;
+        row.append(hoverTip(cellText, swapNote));
+      }
+    }
     // Why a day went unridden: to say on a day gone by or today, or ahead for a break known (a trip, an illness),
     // in a column of its own at the row's end, empty on the days ridden, so the links line up.
     if (onExcuse) {

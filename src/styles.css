@@ -1744,6 +1744,7 @@ input.is-invalid[aria-invalid="true"], input.is-invalid[aria-invalid="true"]:foc
 .suggest-open::after { content: "›"; position: absolute; top: 50%; right: 12px; transform: translateY(-50%); color: var(--muted); font-size: var(--fs-xl); }
 .suggest-open:hover { background: var(--surface-2); }
 .suggest-open .workout-profile { max-width: none; }
+.diary-plan-text > .workout-profile { max-width: 220px; }
 
 /* Phones: Compare holds two activities, so its tables fit: the cells wrap (a long "main benefit" no longer widens the
    table and pushes the values out of sight), the names take a third of the width and the cells sit closer. */
