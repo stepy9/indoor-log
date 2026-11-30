@@ -7,11 +7,11 @@ import { sessionRich, strengthBlock, strengthLog, stretchBlock, warmupBlock, war
 import { bestAverage, workoutKind } from "../analysis.js";
 import { addDays, dayKey, weekNumber } from "../diary.js";
 import { ftpOn, ftpSourceOn } from "../fitness.js";
-import { adherenceShare, dayStreak, fatigueByFeel, ftpFromTest, workoutFromName, routeSuggestions, workoutSuggestions, weekScore, lastMondays, longestMinutesByWeek, weekAdherence, zoneTwoTrend } from "../training.js";
+import { adherenceShare, dayStreak, fatigueByFeel, ftpFromTest, kinomapLink, workoutFromName, routeSuggestions, workoutSuggestions, weekScore, lastMondays, longestMinutesByWeek, weekAdherence, zoneTwoTrend } from "../training.js";
 import { drawPlanCard, kindWeeks, longestWeeks, plannedGuide, plannedName, plannedShort, plannedSteps, plannedText, scoreBadge, weekDistance } from "./diary.js";
 import { lastFtpTyped, planNotes, trainingPlan } from "./fitness.js";
 import { anyTraining, hasTraining, planLog, planStart, scoreFor, zoneTwoWatts } from "./score.js";
-import { addFtpRecord, currentFtp, dismiss, dismissed, openSettings, ownPlans, settingsFor } from "./settings.js";
+import { addFtpRecord, currentFtp, dismiss, dismissed, kinomapIds, openSettings, ownPlans, settingsFor } from "./settings.js";
 import { saveDefaults, savedDefaults, settingsChanged } from "./preferences.js";
 import { byId, dayFormat, displayNumber, locale, sportLabel, t, zone } from "./context.js";
 import { infoHint, richTip } from "./info.js";
@@ -275,6 +275,7 @@ function suggestionsButton(result, entries, type) {
       : t(type === "intervals" ? "suggestIntervalsIntro" : "suggestTestIntro", { repeats: plan.intervals.repeats, minutes: plan.intervals.minutes });
     // One of the own Kinomap workouts shows its course and opens its steps in the settings; a route is only named.
     const plans = ownPlans(result.sport);
+    const ids = kinomapIds(result.sport);
     const suggestion = (name, note, exact) => {
       const row = node("li", { class: exact ? "is-exact" : "" });
       const steps = plans[name] ?? [];
@@ -291,6 +292,8 @@ function suggestionsButton(result, entries, type) {
       });
       row.classList.add("is-workout");
       row.append(open);
+      // Its page in Kinomap, beside the button opening its steps.
+      if (ids[name]) row.append(node("a", { href: kinomapLink(ids[name]), target: "_blank", rel: "noopener", class: "suggest-kinomap workout-link" }, "Kinomap"));
       return row;
     };
     const list = node("ul", { class: "suggest-list" });
