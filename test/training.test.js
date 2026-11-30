@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { kinomapIdFrom, kinomapVideoIdFrom, withAddedWorkouts, adherenceShare, dayStreak, defaultKinomapWorkouts, ftpFromTest, workoutFromName, fatigueByFeel, pickWorkouts, recentlyUnwell, routeSuggestions, setExcuse, workoutSuggestions, effortsInName, weekScore, lastMondays, logPlan, longestMinutesByWeek, plannedDay, scoreWorkout, timeInRange, testPart, planForName, defaultKinomapPlans, segmentsFromSteps, stepsFromSegments, stepsFromCreator, weekAdherence, zoneTwoTrend } from "../src/training.js";
+import { routeVideo } from "../src/kinomap-videos.js";
+import { kinomapIdFrom, kinomapVideoIdFrom, kinomapVideoLink, withAddedWorkouts, adherenceShare, dayStreak, defaultKinomapWorkouts, ftpFromTest, workoutFromName, fatigueByFeel, pickWorkouts, recentlyUnwell, routeSuggestions, setExcuse, workoutSuggestions, effortsInName, weekScore, lastMondays, logPlan, longestMinutesByWeek, plannedDay, scoreWorkout, timeInRange, testPart, planForName, defaultKinomapPlans, segmentsFromSteps, stepsFromSegments, stepsFromCreator, weekAdherence, zoneTwoTrend } from "../src/training.js";
 
 const plan = {
   usual: { minutes: 13 },
@@ -314,5 +315,20 @@ test("kinomapVideoIdFrom reads a video's id from the id or its page", () => {
   assert.equal(kinomapVideoIdFrom("https://www.kinomap.com/en-us/browse/watch/889418"), "889418");
   assert.equal(kinomapVideoIdFrom("889418"), "889418");
   assert.equal(kinomapVideoIdFrom(""), "");
-  assert.equal(kinomapVideoIdFrom("https://www.kinomap.com/en-us/browse/workout/86983"), null);
+  assert.equal(kinomapVideoIdFrom("https://www.kinomap.com/en-us/browse/workout/86983"), "workout/86983");
+  assert.equal(kinomapVideoIdFrom("https://example.com/watch/1"), null);
+});
+
+test("a coaching video's link keeps its path", () => {
+  assert.equal(kinomapVideoIdFrom("https://www.kinomap.com/en-us/browse/coaching/906"), "coaching/906");
+  assert.equal(kinomapVideoLink("coaching/906"), "https://www.kinomap.com/en-us/browse/coaching/906");
+  assert.equal(kinomapVideoLink("889418"), "https://www.kinomap.com/en-us/browse/watch/889418");
+});
+
+test("routeVideo finds a route by its letters and digits, a video kept by hand first", () => {
+  assert.equal(routeVideo("Tahiti Ocean - North coast"), "889418");
+  assert.equal(routeVideo("Still As A Mirror Stockholm Winter Paddling (4_4)"), routeVideo("Still As A Mirror Stockholm Winter Paddling (4/4)"));
+  assert.equal(routeVideo("Beginner Build Me Up - 20 minute workout"), "coaching/906");
+  assert.equal(routeVideo("Tahiti Ocean - North coast", { "Tahiti Ocean - North coast": "1" }), "1");
+  assert.equal(routeVideo("Nowhere"), null);
 });

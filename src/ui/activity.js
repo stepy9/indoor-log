@@ -1,5 +1,8 @@
 // The activity detail: everything known about one activity, read only, opened from the calendar, the library and
 // wherever else an activity is clicked. Comparing it and editing it are a button away.
+import { routeVideo } from "../kinomap-videos.js";
+import { kinomapActivityLink, kinomapVideoLink } from "../training.js";
+import { routeVideos } from "./settings.js";
 import { cadenceUnit, metricLabel, metricText, paceText, signedText, valueText } from "./units.js";
 import { element, svgNode } from "./dom.js";
 import { confirmDialog } from "./confirm.js";
@@ -526,6 +529,13 @@ function render() {
     // Where it came from; a conversion saved as a FIT is the same file an import of that FIT would give.
     t(`activitySource_${entry.exported ? "export" : entry.source}`)].filter((part) => part && !part.startsWith("activitySource_"));
   byId("activityMeta").textContent = meta.join(" · ");
+  // Its video and its ride in Kinomap, when known.
+  const video = entry.source === "convert" || entry.source === "merge" || entry.kinomapActivity ? routeVideo(entry.name.replace(/^Kinomap - /, ""), routeVideos(entry.sport)) : null;
+  const kinomapLinks = [
+    video ? [kinomapVideoLink(video), t("suggestVideo")] : null,
+    entry.kinomapActivity ? [kinomapActivityLink(entry.kinomapActivity), t("activityKinomapRide")] : null,
+  ].filter(Boolean).map(([href, text]) => Object.assign(document.createElement("a"), { href, target: "_blank", rel: "noopener", className: "workout-link", textContent: text }));
+  for (const link of kinomapLinks) byId("activityMeta").append(" · ", link);
   const index = view.entries.findIndex((other) => other.id === entry.id);
   byId("activityNewer").disabled = index <= 0;
   byId("activityOlder").disabled = index < 0 || index >= view.entries.length - 1;

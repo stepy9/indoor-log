@@ -435,17 +435,18 @@ export function kinomapIdFrom(text) {
   return value.match(/kinomap\.com\/.*?workout\/(?:create\/)?(\d+)/i)?.[1] ?? null;
 }
 
-// A Kinomap video's id from what was typed: the id itself or a link to it ("…/browse/watch/889418");
-// "" for nothing typed, null for neither.
+// A Kinomap video's id from what was typed: the id itself or a link to it ("…/browse/watch/889418"), or for a
+// coaching video or a workout its path ("coaching/906"); "" for nothing typed, null for neither.
 export function kinomapVideoIdFrom(text) {
   const value = String(text ?? "").trim();
   if (!value) return "";
   if (/^\d+$/.test(value)) return value;
-  return value.match(/kinomap\.com\/.*?watch\/(\d+)/i)?.[1] ?? null;
+  const match = value.match(/kinomap\.com\/.*?(watch|coaching|workout)\/(\d+)/i);
+  return !match ? null : match[1].toLowerCase() === "watch" ? match[2] : `${match[1].toLowerCase()}/${match[2]}`;
 }
 
 // The pages of a Kinomap video and of a ride in Kinomap.
-export const kinomapVideoLink = (id) => `https://www.kinomap.com/en-us/browse/watch/${id}`;
+export const kinomapVideoLink = (id) => `https://www.kinomap.com/en-us/browse/${String(id).includes("/") ? id : `watch/${id}`}`;
 export const kinomapActivityLink = (id) => `https://www.kinomap.com/en-us/browse/training-log/${id}`;
 
 // The page of a Kinomap workout.

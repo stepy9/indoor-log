@@ -13,6 +13,7 @@ import { lastFtpTyped, planNotes, trainingPlan } from "./fitness.js";
 import { anyTraining, hasTraining, planLog, planStart, scoreFor, zoneTwoWatts } from "./score.js";
 import { addFtpRecord, currentFtp, dismiss, dismissed, kinomapIds, openSettings, ownPlans, routeVideos, setRouteVideo, settingsFor } from "./settings.js";
 import { inputDialog } from "./confirm.js";
+import { routeVideo } from "../kinomap-videos.js";
 import { saveDefaults, savedDefaults, settingsChanged } from "./preferences.js";
 import { byId, dayFormat, displayNumber, locale, sportLabel, t, zone } from "./context.js";
 import { infoHint, richTip } from "./info.js";
@@ -283,11 +284,12 @@ function suggestionsButton(result, entries, type) {
     // a button to keep or change the video's link.
     const routeLinks = (item) => {
       const box = node("span", { class: "suggest-links field-note" });
-      if (videos[item.name]) box.append(link(kinomapVideoLink(videos[item.name]), t("suggestVideo")));
+      const video = routeVideo(item.name, videos);
+      if (video) box.append(link(kinomapVideoLink(video), t("suggestVideo")));
       else if (item.activity) box.append(link(kinomapActivityLink(item.activity), t("suggestLastRide")));
-      const set = node("button", { type: "button", class: "link-button" }, t(videos[item.name] ? "suggestVideoChange" : "suggestVideoAdd"));
+      const set = node("button", { type: "button", class: "link-button" }, t(video ? "suggestVideoChange" : "suggestVideoAdd"));
       set.addEventListener("click", async () => {
-        const typed = await inputDialog({ title: t("suggestVideoTitle", { name: item.name }), text: t("suggestVideoNote"), label: t("suggestVideoLabel"), value: videos[item.name] ? kinomapVideoLink(videos[item.name]) : "", placeholder: "https://www.kinomap.com/en-us/browse/watch/889418", ok: t("save"), check: (text) => kinomapVideoIdFrom(text) !== null });
+        const typed = await inputDialog({ title: t("suggestVideoTitle", { name: item.name }), text: t("suggestVideoNote"), label: t("suggestVideoLabel"), value: video ? kinomapVideoLink(video) : "", placeholder: "https://www.kinomap.com/en-us/browse/watch/889418", ok: t("save"), check: (text) => kinomapVideoIdFrom(text) !== null });
         if (typed == null) return;
         const id = kinomapVideoIdFrom(typed);
         setRouteVideo(result.sport, item.name, id);
