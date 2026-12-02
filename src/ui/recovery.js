@@ -328,7 +328,8 @@ function paceTick(step) {
   if (player.paced.key === ahead.key) return;
   player.paced.key = ahead.key;
   const say = wordOf(ahead.phase);
-  if (!say || (ahead.phase === "hold" && pace.hold < 1)) return;
+  // A short hold is only shown: three words do not fit a repeat of a few seconds, so "hold" is said from 2 s on.
+  if (!say || (ahead.phase === "hold" && pace.hold < 2)) return;
   speak(t(`paceSay_${say}`), 0, { queue: true });
 }
 
