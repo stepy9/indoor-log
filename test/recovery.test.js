@@ -256,3 +256,14 @@ test("the strength level moves by the answers after the sessions, the earlier ha
   assert.equal(strengthLevel(log, "2026-12-16", { "2026-12-03": "easy", "2026-12-06": "easy", "2026-12-09": "easy" }).steps, 2);
   assert.equal(strengthLevel(log, "2026-12-16", { "2026-12-03": "easy", "2026-12-06": "easy", "2026-12-09": "easy", "2026-12-12": "easy" }).steps, 3);
 });
+
+test("every tempo's words are written in both languages", async () => {
+  const { exercises } = await import("../src/recovery.js");
+  const { translations } = await import("../src/i18n.js");
+  for (const [id, { pace }] of Object.entries(exercises)) {
+    if (!pace) continue;
+    for (const word of [pace.outWord, pace.backWord, "hold"]) for (const language of ["cs", "en"]) {
+      assert.ok(translations[language][`paceSay_${word}`] && translations[language][`paceShow_${word}`], `${id} ${word} ${language}`);
+    }
+  }
+});

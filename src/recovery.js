@@ -297,12 +297,12 @@ for (const [id, phases] of Object.entries(breathPhases)) exercises[id] = { ...ex
 // The tempo of a repeat, for those counted in repeats where how fast matters: [the way out and its word, the hold
 // there, the way back and its word, the stop before the next] in seconds, from the first pose to the second and
 // back. The player paces the repeats by it, says each phase and counts them itself; the figure moves in the same
-// time. Words: down, up, out, back, pull, release (paceSay_<word>).
+// time. Words: down, up, out, back, reach, return, open, close, pull, release (paceSay_<word>).
 const paces = {
   pushUp: ["down", 2, 0.5, "up", 1, 0.5],
   lunge: ["down", 2, 1, "up", 1, 0.5],
   bridge: ["up", 2, 2, "down", 2, 0.5],
-  deadBug: ["out", 2, 1, "back", 2, 0.5],
+  deadBug: ["reach", 2, 1, "return", 2, 0.5],
   ballLower: ["up", 2, 2, "down", 2, 0.5],
   ballUpper: ["up", 2, 1, "down", 2, 0.5],
   ballBoth: ["up", 2, 1, "down", 2, 0.5],
@@ -314,7 +314,7 @@ const paces = {
   backLungePress: ["down", 2, 1, "up", 1, 0.5],
   bandPullApart: ["pull", 1, 1, "release", 2, 0.5],
   bandRow: ["pull", 1, 1, "release", 2, 0.5],
-  bandClamshell: ["out", 1, 1, "back", 2, 0.5],
+  bandClamshell: ["open", 1, 1, "close", 2, 0.5],
   bandRotation: ["out", 1, 1, "back", 2, 0.5],
   bosuSquat: ["down", 2, 1, "up", 1, 0.5],
   bosuLunge: ["down", 2, 1, "up", 1, 0.5],
