@@ -294,6 +294,46 @@ export const exercises = {
 };
 // The breath with each move (breathing.js): its phases for the figure, and a spoken cue of its own.
 for (const [id, phases] of Object.entries(breathPhases)) exercises[id] = { ...exercises[id], breathing: phases, breath: true };
+// The tempo of a repeat, for those counted in repeats where how fast matters: [the way out and its word, the hold
+// there, the way back and its word, the stop before the next] in seconds, from the first pose to the second and
+// back. The player paces the repeats by it, says each phase and counts them itself; the figure moves in the same
+// time. Words: down, up, out, back, pull, release (paceSay_<word>).
+const paces = {
+  pushUp: ["down", 2, 0.5, "up", 1, 0.5],
+  lunge: ["down", 2, 1, "up", 1, 0.5],
+  bridge: ["up", 2, 2, "down", 2, 0.5],
+  deadBug: ["out", 2, 1, "back", 2, 0.5],
+  ballLower: ["up", 2, 2, "down", 2, 0.5],
+  ballUpper: ["up", 2, 1, "down", 2, 0.5],
+  ballBoth: ["up", 2, 1, "down", 2, 0.5],
+  ballOblique: ["out", 2, 1, "back", 2, 0.5],
+  chop: ["up", 1, 0.5, "down", 2, 0.5],
+  kneelRow: ["pull", 1, 1, "release", 2, 0.5],
+  bridgePress: ["up", 1, 0.5, "down", 2, 0.5],
+  sideLungeRaise: ["down", 2, 1, "up", 1, 0.5],
+  backLungePress: ["down", 2, 1, "up", 1, 0.5],
+  bandPullApart: ["pull", 1, 1, "release", 2, 0.5],
+  bandRow: ["pull", 1, 1, "release", 2, 0.5],
+  bandClamshell: ["out", 1, 1, "back", 2, 0.5],
+  bandRotation: ["out", 1, 1, "back", 2, 0.5],
+  bosuSquat: ["down", 2, 1, "up", 1, 0.5],
+  bosuLunge: ["down", 2, 1, "up", 1, 0.5],
+};
+for (const [id, [outWord, out, hold, backWord, back, rest]] of Object.entries(paces)) exercises[id] = { ...exercises[id], pace: { outWord, out, hold, backWord, back, rest } };
+// One repeat's time: by its tempo, or about 3 s without one.
+export const repLength = (id) => { const pace = exercises[id]?.pace; return pace ? pace.out + pace.hold + pace.back + pace.rest : 3; };
+// Where a paced repeat is at, gone seconds into the exercise: { rep (from 1), phase: "out" | "hold" | "back" | "rest", key }.
+export function paceAt(id, gone) {
+  const pace = exercises[id].pace;
+  const length = repLength(id);
+  const rep = Math.floor(gone / length) + 1;
+  let at = gone % length;
+  for (const phase of ["out", "hold", "back", "rest"]) {
+    if (at < pace[phase]) return { rep, phase, key: `${rep}:${phase}` };
+    at -= pace[phase];
+  }
+  return { rep, phase: "rest", key: `${rep}:rest` };
+}
 
 // The exercises whose line figures are drawn as a body (figure-body.js), seen from the side in one plane; the others
 // keep their lines until they are converted.
@@ -533,7 +573,6 @@ export const strengthPlan = {
 };
 export const strengthPerWeek = 2;
 // A repeat's time, to tell how long a set of them takes.
-const repSeconds = 3;
 
 // The level strength work has reached, in steps of a repeat or five seconds: half a step for every session done,
 // and a step less for every full week of a break beyond two (between sessions, and from the last one to today),
@@ -579,7 +618,7 @@ export function strengthSession(level = 0) {
       }
     });
   }
-  const total = list.reduce((sum, step) => sum + (step.seconds ?? step.reps * repSeconds), 0);
+  const total = list.reduce((sum, step) => sum + (step.seconds ?? step.reps * repLength(step.id)), 0);
   return { steps: list, minutes: Math.round(total / 60), doses, rounds };
 }
 

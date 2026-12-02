@@ -212,7 +212,8 @@ test("strength comes twice a week on easy days, a day apart, never in the goal's
   assert.equal(third.rounds, 3);
   assert.equal(third.doses.find((dose) => dose.id === "pushUp").reps, 8);
   assert.equal(third.steps.filter((step) => step.type === "work" && step.id === "pushUp").length, 3);
-  assert.ok(third.minutes <= 20, String(third.minutes));
+  // Paced repeats (4–6.5 s each) make it longer than counted ones did, still under 25 min.
+  assert.ok(third.minutes <= 25, String(third.minutes));
   assert.equal(strengthDoses(200).find((dose) => dose.id === "pushUp").reps, 15);
   assert.equal(strengthDoses(200).find((dose) => dose.id === "plank").seconds, 45);
 });
@@ -229,4 +230,14 @@ test("the strength level grows half a step a session and loses a step for each w
   const after = { ...twiceWeekly, "2026-11-19": true, "2026-11-23": true };
   assert.deepEqual(strengthLevel(after, "2026-11-24"), { steps: 2, eased: 0 });
   assert.deepEqual(strengthLevel({}, "2026-11-24"), { steps: 0, eased: 0 });
+});
+
+test("a paced repeat goes out, holds, comes back and stops, and the set's time follows its tempo", async () => {
+  const { paceAt, repLength, strengthSession } = await import("../src/recovery.js");
+  assert.equal(repLength("bridge"), 6.5);
+  assert.equal(repLength("rollUp"), 3);
+  assert.deepEqual([0, 2.5, 4.5, 6.2, 6.6].map((gone) => paceAt("bridge", gone).phase), ["out", "hold", "back", "rest", "out"]);
+  assert.equal(paceAt("bridge", 13.1).rep, 3);
+  const base = strengthSession(0);
+  assert.ok(base.minutes >= 12 && base.minutes <= 17, String(base.minutes));
 });

@@ -4,7 +4,7 @@
 // rest between, and at the end the set is marked done.
 import { dayMs } from "../dates.js";
 import { element } from "./dom.js";
-import { afterWorkout, sessionDetail, exerciseViews, exercises, steps, strengthLevel, strengthSession, strengthToday, warmupBefore, warmupRest } from "../recovery.js";
+import { afterWorkout, sessionDetail, exerciseViews, exercises, paceAt, repLength, steps, strengthLevel, strengthSession, strengthToday, warmupBefore, warmupRest } from "../recovery.js";
 import { saveDefaults, savedDefaults, settingsChanged } from "./preferences.js";
 import { breathCue, figureMarkup } from "../figure-svg.js";
 import { breathKind } from "../breathing.js";
@@ -20,11 +20,12 @@ import { showToast } from "./toast.js";
 function drawView(id, view, cue = true, mirror = false) {
   const holder = document.createElement("div");
   const { hold, breathing, tempo } = exercises[id];
+  const pace = paceOn() ? exercises[id].pace : null;
   // Less motion asked for: the poses take turns without moving between them.
   const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-  holder.innerHTML = figureMarkup(view, { hold: Boolean(hold), tempo, reduced, mirror, className: `recovery-figure is-${view.key}` });
+  holder.innerHTML = figureMarkup(view, { hold: Boolean(hold), tempo, pace, reduced, mirror, className: `recovery-figure is-${view.key}` });
   const svg = holder.firstElementChild;
-  const breath = cue ? breathCue(view, { hold, breathing, tempo }) : null;
+  const breath = cue ? breathCue(view, { hold, breathing, tempo, pace }) : null;
   // Where the figure tells its left limbs from its right by colour, a key to it under the figure.
   const legend = view.left ? element("div", "figure-legend") : null;
   if (legend) legend.innerHTML = `<span><i class="left"></i>${t("figureLeft")}</span><span><i></i>${t("figureRight")}</span>`;
@@ -70,7 +71,8 @@ export function dose(id, seconds = exercises[id].seconds, reps = null, side = nu
   // A breathing exercise: just its length.
   if (exercises[id].pattern) return `${minutesText(seconds)} min`;
   // A long hold (yin's) in minutes.
-  const time = reps ? t(exercises[id].strokes ? "drillStrokes" : "strengthReps", { reps }) : hold && seconds >= 120 ? t("recoveryHoldForMinutes", { minutes: minutesText(seconds) }) : t(hold ? "recoveryHoldFor" : "recoveryMoveFor", { seconds });
+  const pace = reps && paceOn() ? exercises[id].pace : null;
+  const time = pace ? `${t("strengthReps", { reps })} · ${t("paceDose", { tempo: [pace.out, pace.hold, pace.back].map((value) => String(value).replace(".", locale().startsWith("cs") ? "," : ".")).join("–") })}` : reps ? t(exercises[id].strokes ? "drillStrokes" : "strengthReps", { reps }) : hold && seconds >= 120 ? t("recoveryHoldForMinutes", { minutes: minutesText(seconds) }) : t(hold ? "recoveryHoldFor" : "recoveryMoveFor", { seconds });
   if (side && sides > 1) return `${time} · ${t(`recoverySide_${side}`).toLocaleLowerCase()}`;
   return sides > 1 ? `${time} ${t("recoveryEachSide")}` : time;
 }
@@ -99,6 +101,10 @@ const player = { list: [], index: 0, endsAt: 0, left: 0, paused: false, timer: n
 // starts, two short low ones as it ends, a rising three at the end of the set. One audio context, opened by the
 // tap that starts the set (iOS plays nothing from one opened later), muted by the player's bell.
 const soundOn = () => savedDefaults().playerSound !== false;
+// Repeats paced by their tempo (on unless turned off by the player's clock button): counted by the player, each
+// phase said; off, they wait for Done as before.
+const paceOn = () => savedDefaults().repPace !== false;
+const paced = (step) => Boolean(step?.type === "work" && step.reps && exercises[step.id].pace && paceOn());
 let audio = null;
 function openAudio() {
   try {
@@ -222,7 +228,8 @@ function showStep() {
   byId("recoveryPlayerFigure").classList.toggle("has-views", art.length > 1);
   byId("recoveryPlayerFigure").hidden = !art.length;
   // Repeats have no clock: their count shows and "done" ends them; the pause has nothing to stop then.
-  const counted = work && step.reps;
+  const counted = work && step.reps && !paced(step);
+  player.paced = paced(step) ? { seconds: step.reps * repLength(step.id), key: null } : null;
   dialog.classList.toggle("is-reps", Boolean(counted));
   byId("recoveryPlayerSkip").textContent = t(counted ? "strengthDoneStep" : "recoverySkip");
   if (counted) {
@@ -238,8 +245,9 @@ function showStep() {
     byId("recoveryPlayerPhase").textContent = t("strengthRoundPause", { round: coming?.round ?? step.round });
   }
   else if (!work) announce(coming);
-  player.left = step.seconds;
-  player.endsAt = Date.now() + step.seconds * 1000;
+  const length = player.paced?.seconds ?? step.seconds;
+  player.left = length;
+  player.endsAt = Date.now() + length * 1000;
   player.ticked = null;
   player.said = null;
   tick();
@@ -258,10 +266,11 @@ function advance() {
 }
 
 function tick() {
-  if (player.paused || !player.list.length || player.list[player.index]?.reps) return;
+  if (player.paused || !player.list.length || (player.list[player.index]?.reps && !player.paced)) return;
   const left = Math.max(0, Math.ceil((player.endsAt - Date.now()) / 1000));
-  byId("recoveryPlayerClock").textContent = formatDuration(left);
   const step = player.list[player.index];
+  if (player.paced) return paceTick(step);
+  byId("recoveryPlayerClock").textContent = formatDuration(left);
   if (step.type === "work" && exercises[step.id].pattern) breathe(step);
   // During a timed exercise of 30 s or more the voice says the half; once.
   if (player.said !== left) {
@@ -277,6 +286,23 @@ function tick() {
   }
   if (left > 0) return;
   advance();
+}
+
+// A paced repeat's moment: the count on the clock ("3/12"), the phase above the name, each phase said as it starts
+// (a short hold too, so the stop is felt), the next step once the last repeat is through.
+function paceTick(step) {
+  const gone = Math.max(0, player.paced.seconds - (player.endsAt - Date.now()) / 1000);
+  if (gone >= player.paced.seconds) return advance();
+  const { rep, phase, key } = paceAt(step.id, gone);
+  const pace = exercises[step.id].pace;
+  const word = { out: pace.outWord, back: pace.backWord, hold: "hold", rest: null }[phase];
+  byId("recoveryPlayerClock").textContent = `${rep}/${step.reps}`;
+  if (word) byId("recoveryPlayerPhase").textContent = `${step.side ? `${t(`recoverySide_${step.side}`)} · ` : ""}${t(`paceShow_${word}`)}`;
+  if (player.paced.key === key) return;
+  player.paced.key = key;
+  if (!word || (phase === "hold" && pace.hold < 1)) return;
+  // The last repeat's way out says so, so the end is no surprise.
+  speak(rep === step.reps && phase === "out" ? `${t("paceLast")} ${t(`paceSay_${word}`)}` : t(`paceSay_${word}`), 0);
 }
 
 // The breath's phase now: [phase, seconds] of the pattern, by the time gone in the step. A new phase sets the circle
@@ -418,6 +444,21 @@ function wirePlayer() {
     bell.setAttribute("aria-label", bell.dataset.tip);
   };
   showBell();
+  // The tempo of the repeats, on or off; switched during a set the step showing starts again in the new way.
+  const paceButton = byId("recoveryPlayerPace");
+  const showPace = () => {
+    paceButton.setAttribute("aria-pressed", String(paceOn()));
+    paceButton.classList.toggle("is-off", !paceOn());
+    paceButton.dataset.tip = t(paceOn() ? "playerPaceOn" : "playerPaceOff");
+    paceButton.setAttribute("aria-label", paceButton.dataset.tip);
+  };
+  showPace();
+  paceButton.addEventListener("click", () => {
+    saveDefaults({ repPace: !paceOn() });
+    showPace();
+    const step = player.list[player.index];
+    if (dialog.open && !dialog.classList.contains("is-intro") && step?.type === "work" && step.reps && exercises[step.id].pace) showStep();
+  });
   bell.addEventListener("click", () => {
     saveDefaults({ playerSound: !soundOn() });
     if (!soundOn()) quiet();

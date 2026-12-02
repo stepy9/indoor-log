@@ -7,7 +7,7 @@
 // No DOM here, so it is tested on its own.
 import { addDays, dayMs, noon, weekdayOf } from "./dates.js";
 import { rowDrills } from "./routine-exercises.js";
-import { afterWorkout, exerciseCatalog, exercises, restSeconds, steps as timedSteps, strengthPlan, strengthSession, switchSeconds, warmupBefore, warmupRest } from "./recovery.js";
+import { afterWorkout, exerciseCatalog, exercises, repLength, restSeconds, steps as timedSteps, strengthPlan, strengthSession, switchSeconds, warmupBefore, warmupRest } from "./recovery.js";
 
 export const routineStyles = ["mobility", "flexibility", "yin", "pilates", "breath", "stability", "balance", "gear"];
 // The equipment there may be at home; a set with it is offered only when it is there. gearStyleTools: those the
@@ -25,7 +25,6 @@ export const balanceReps = [8, 10, 12, 15];
 // The weaker side's extra repeats.
 export const weakerExtra = 3;
 // A repeat's time, to tell how long a set of them takes.
-const repSeconds = 3;
 export const routineAreas = ["all", "hips", "back", "shoulders", "legs"];
 export const routineMinutes = [5, 10, 15, 20];
 export const routineAims = ["keep", "gain"];
@@ -87,7 +86,7 @@ export function drillsSet() {
   return { style: "drills", rounds: 1, exercises: rowDrills, seconds: {}, reps: Object.fromEntries(rowDrills.map((id) => [id, exercises[id].reps])), minutes, steps };
 }
 
-const minutesOf = (list) => Math.max(1, Math.round(list.reduce((sum, step) => sum + (step.seconds ?? step.reps * repSeconds), 0) / 60));
+const minutesOf = (list) => Math.max(1, Math.round(list.reduce((sum, step) => sum + (step.seconds ?? step.reps * repLength(step.id)), 0) / 60));
 // The warm-up: the full one is that before intervals, the short one that before a steady row (its turn by day).
 function warmupSet({ warmupKind = "short", day = null } = {}) {
   const plan = warmupBefore(warmupKind === "full" ? "intervals" : null, day);
@@ -119,7 +118,7 @@ function stepsOf(work, rest = restSeconds) {
     steps.push({ type: "rest", seconds: item.side === 2 && !item.alone ? switchSeconds : rest, next: item.id, ...(item.round ? { round: item.round } : {}) });
     steps.push({ type: "work", ...item });
   }
-  const total = steps.reduce((sum, step) => sum + (step.seconds ?? step.reps * repSeconds), 0);
+  const total = steps.reduce((sum, step) => sum + (step.seconds ?? step.reps * repLength(step.id)), 0);
   return { steps, minutes: Math.max(1, Math.round(total / 60)) };
 }
 const sidesOf = (id, make) => (exercises[id].sides > 1 ? [1, 2] : [null]).map((side) => ({ id, side, ...make(side) }));
@@ -198,7 +197,7 @@ export function exerciseGroups(owned = gearTools) {
 export const toolMoves = (tool) => Object.keys(exercises).filter((id) => exercises[id].style === "gear" && exercises[id].gear === tool);
 function gearSet({ tool = "band", minutes = 10 } = {}) {
   const pool = toolMoves(tool);
-  const cost = (id) => restSeconds + exercises[id].sides * (exercises[id].reps ? exercises[id].reps * repSeconds : exercises[id].seconds) + (exercises[id].sides - 1) * switchSeconds;
+  const cost = (id) => restSeconds + exercises[id].sides * (exercises[id].reps ? exercises[id].reps * repLength(id) : exercises[id].seconds) + (exercises[id].sides - 1) * switchSeconds;
   const target = minutes * 60;
   const picked = [];
   let total = 0;
@@ -242,7 +241,7 @@ function pilatesSet({ minutes = 10, level = "basic" } = {}) {
   const advanced = level === "advanced";
   const pool = pilatesMoves.filter((id) => advanced || !exercises[id].advanced);
   const dose = (id) => (exercises[id].reps ? { reps: advanced ? Math.round(exercises[id].reps * 1.25) : exercises[id].reps } : { seconds: exercises[id].seconds });
-  const cost = (id) => restSeconds + exercises[id].sides * (dose(id).reps ? dose(id).reps * repSeconds : dose(id).seconds) + (exercises[id].sides - 1) * switchSeconds;
+  const cost = (id) => restSeconds + exercises[id].sides * (dose(id).reps ? dose(id).reps * repLength(id) : dose(id).seconds) + (exercises[id].sides - 1) * switchSeconds;
   const target = minutes * 60;
   const sum = (ids) => ids.reduce((all, id) => all + cost(id), 0);
   const picked = [];

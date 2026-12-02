@@ -87,7 +87,13 @@ export function figureParts(pose, view) {
 // more: a circle through them); a hold eases into the stretch, stays there still most of the cycle and eases back.
 // tempo: the seconds one round takes, where the exercise sets its own.
 const ease = ".45 0 .55 1";
-export function timing(hold, count, tempo = null) {
+// pace: a repeat's tempo ({ out, hold, back, rest } in seconds), which sets a move between two poses going at it.
+export function timing(hold, count, tempo = null, pace = null) {
+  if (pace && !hold && count === 2) {
+    const total = pace.out + pace.hold + pace.back + pace.rest;
+    const mark = (seconds) => String(Math.round((seconds / total) * 1000) / 1000);
+    return { dur: `${total}s`, keyTimes: `0;${mark(pace.out)};${mark(pace.out + pace.hold)};${mark(pace.out + pace.hold + pace.back)};1`, keySplines: `${ease};0 0 1 1;${ease};0 0 1 1`, order: [0, 1, 1, 0, 0] };
+  }
   if (hold) return { dur: `${tempo ?? 8}s`, keyTimes: "0;.2;.88;1", keySplines: `${ease};0 0 1 1;${ease}`, order: [0, 1, 1, 0] };
   if (count === 2) return { dur: `${tempo ?? 5}s`, keyTimes: "0;.4;.5;.9;1", keySplines: `${ease};0 0 1 1;${ease};0 0 1 1`, order: [0, 1, 1, 0, 0] };
   const order = [...Array(count).keys(), 0];
@@ -229,9 +235,9 @@ function shadow(pose) {
 // shows its first and its last pose as faint ghosts and its arrows, so the way it goes and how far reads at a glance.
 // reduced: for who asked for less motion, the poses take turns without moving between them.
 // mirror: the figure turned left for right, for the second side of a move done on both.
-export function figureMarkup(shown, { hold = false, frame = null, tempo = null, reduced = false, mirror = false, className = "recovery-figure" } = {}) {
+export function figureMarkup(shown, { hold = false, frame = null, tempo = null, pace = null, reduced = false, mirror = false, className = "recovery-figure" } = {}) {
   const view = mirror ? { ...shown, mirrored: true } : shown;
-  const how = timing(hold, view.poses.length, reduced ? (tempo ?? 6) : tempo);
+  const how = timing(hold, view.poses.length, reduced ? (tempo ?? 6) : tempo, reduced ? null : pace);
   const last = view.poses.length - 1;
   const cycle = frame != null ? [] : reduced
     ? how.order.map((pose, index) => ({ time: Number(how.keyTimes.split(";")[index]), pose: view.poses[pose], strength: pose === last ? 1 : 0 }))
@@ -282,8 +288,14 @@ export function figureMarkup(shown, { hold = false, frame = null, tempo = null, 
 // part of the cycle and the one over the rest. A move there and back takes breathing[i] on the way into pose i, so
 // its first half is breathing[1] and its second breathing[0]; a hold is paced calmly, in for 4 s and out for 6 s.
 // null for a move without phases (one that alternates, circles or flutters).
-export function breathCue(view, { hold = false, breathing = null, tempo = null } = {}) {
+export function breathCue(view, { hold = false, breathing = null, tempo = null, pace = null } = {}) {
   if (hold) return { first: "in", second: "out", dur: "10s", split: "hold" };
+  // With a tempo the first breath goes with the way out and its hold, split near where the way back starts.
+  if (breathing && pace && view.poses.length === 2) {
+    const share = (pace.out + pace.hold) / (pace.out + pace.hold + pace.back + pace.rest);
+    const split = [[0.3, "third"], [0.4, "hold"], [0.5, "half"], [0.6, "more"]].reduce((best, next) => (Math.abs(next[0] - share) < Math.abs(best[0] - share) ? next : best))[1];
+    return { first: breathing[1], second: breathing[0], dur: timing(false, 2, tempo, pace).dur, split };
+  }
   if (breathing && view.poses.length === 2) return { first: breathing[1], second: breathing[0], dur: timing(false, 2, tempo).dur, split: "half" };
   return null;
 }

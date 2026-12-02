@@ -2257,6 +2257,14 @@ body.is-exercises-page .app-nav button[aria-pressed="true"]:not(.app-nav-exercis
 .breath-line.is-half .is-second { animation-name: breathSecondHalf; }
 .breath-line.is-hold .is-first { animation-name: breathFirstHold; }
 .breath-line.is-hold .is-second { animation-name: breathSecondHold; }
+.breath-line.is-third .is-first { animation-name: breathFirstThird; }
+.breath-line.is-third .is-second { animation-name: breathSecondThird; }
+.breath-line.is-more .is-first { animation-name: breathFirstMore; }
+.breath-line.is-more .is-second { animation-name: breathSecondMore; }
+@keyframes breathFirstThird { 0% { opacity: 1; } 30% { opacity: 0; } }
+@keyframes breathSecondThird { 0% { opacity: 0; } 30% { opacity: 1; } }
+@keyframes breathFirstMore { 0% { opacity: 1; } 60% { opacity: 0; } }
+@keyframes breathSecondMore { 0% { opacity: 0; } 60% { opacity: 1; } }
 .breath-cue.is-in { color: var(--accent); }
 .breath-cue.is-out { color: var(--muted); }
 .recovery-player-figure .breath-line { font-size: 1.25rem; }
@@ -2299,3 +2307,5 @@ body.is-exercises-page .app-nav button[aria-pressed="true"]:not(.app-nav-exercis
 .routine-editing-actions { display: flex; gap: 14px; }
 .routine-edit-delete { color: var(--danger-ink, var(--danger)); }
 .exercise-mode.is-rower { color: var(--accent-ink); background: var(--accent-soft); }
+.recovery-pace + .recovery-sound { margin-left: 0; }
+.recovery-pace.is-off { opacity: .45; filter: grayscale(1); }
