@@ -3,9 +3,20 @@ import { dayKey } from "../diary.js";
 import { decoupling, forSport, heartRateAt, heartRateOf, steps } from "../fitness.js";
 import { valueOn } from "../history.js";
 import { steadyCadence, steadyStartWatts } from "../plan.js";
-import { logPlan, plannedDay, progressionBuild, scoreWorkout, testPart, timeInRange, workoutFromName } from "../training.js";
+import { easedReasons, logPlan, plannedDay, progressionBuild, scoreWorkout, testPart, timeInRange, workoutFromName } from "../training.js";
 import { saveDefaults, savedDefaults } from "./preferences.js";
 import { zone } from "./context.js";
+import { excuses } from "./excuse.js";
+import { feelLog } from "./feel.js";
+
+// Why the day was ridden easier on purpose, set at any time, before or after: illness, injury or fatigue given as
+// the day's reason, else the day's feel 2 or less. { reason } or { feel }, or null.
+export function easedDay(day) {
+  const excuse = excuses()[day];
+  if (excuse && easedReasons.has(excuse.reason)) return { reason: excuse.reason };
+  const feel = feelLog()[day];
+  return feel > 0 && feel <= 2 ? { feel } : null;
+}
 
 // The plan of each day as it stood before it, per sport, kept with the synced settings so every device scores alike.
 export function planLog(sport) {
@@ -89,7 +100,7 @@ export function scoreFor(entry, plan, settings = null) {
   const then = planned || !settings ? {} : dayTargets(settings, entry);
   if (!then) return null;
   const targets = planned ?? { ...plannedDay(null, plan), ...then };
-  return scoreWorkout(workoutFacts(entry, targets.heart, planned), planned, targets);
+  return scoreWorkout(workoutFacts(entry, targets.heart, planned), planned, targets, easedDay(day));
 }
 
 // What a steady workout was given to hold, for its chart: the heart rate in zone 2 and the cadence as ranges, the

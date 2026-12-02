@@ -360,3 +360,14 @@ test("weekRecap: the plan kept, the rides, the best and the mat over a week", ()
   assert.equal(weekRecap("2026-11-23", rides, planned, mat, { "2026-11-23": 4, "2026-11-24": 2, "2026-11-26": 0, "2026-11-30": 1 }).feel, 3);
   assert.deepEqual(weekRecap("2026-12-07", rides), { planned: 0, kept: 0, km: 0, minutes: 0, rides: 0, best: null, matSets: 0, matMinutes: 0, feel: null });
 });
+
+test("a day eased (illness, a poor feel) counts riding under zone 2 whole and tells why", () => {
+  const plan = { usual: { minutes: 13 }, steadyHeartRate: [129, 141] };
+  const facts = { minutes: 12, kind: "steady", heart: { inside: 0, below: 540, above: 0 }, drift: null, laps: [] };
+  const plain = scoreWorkout(facts, plannedDay("usual", plan));
+  const eased = scoreWorkout(facts, plannedDay("usual", plan), null, { reason: "illness" });
+  assert.equal(plain.parts.find((part) => part.key === "zone").share, 0.5);
+  assert.equal(eased.parts.find((part) => part.key === "zone").share, 1);
+  assert.deepEqual(eased.eased, { reason: "illness" });
+  assert.ok(eased.score > plain.score);
+});

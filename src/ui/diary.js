@@ -229,7 +229,13 @@ export function drawPlanCard(card, result, { scores = null, withNextStep = false
     if (onExcuse) {
       row.classList.add("has-why");
       const cell = Object.assign(document.createElement("span"), { className: "diary-plan-why-cell" });
-      if (item.status !== "done") {
+      // Ridden: why it went easier (illness, fatigue), which the score then takes into account.
+      if (item.status === "done") {
+        const given = excused?.[item.day];
+        const why = Object.assign(document.createElement("button"), { type: "button", className: "link-button diary-plan-why", textContent: given ? excuseText(given) : t("easedAsk") });
+        why.addEventListener("click", () => onExcuse(item.day));
+        cell.append(why);
+      } else {
         const why = Object.assign(document.createElement("button"), { type: "button", className: "link-button diary-plan-why", textContent: excuse ? t("excuseEdit") : t(item.status === "missed" ? "excuseAsk" : "excuseSkip") });
         why.addEventListener("click", () => onExcuse(item.day));
         // Ahead and not excused, the day's workout can trade places with another day's.

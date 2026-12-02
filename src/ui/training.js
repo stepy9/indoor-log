@@ -54,6 +54,7 @@ export function partsText(scored) {
   const parts = scored.parts.filter((part) => part.share != null).map((part) => `${mark(part.share)} ${t(`scorePart_${part.key}`, part)}`);
   if (scored.swapped) parts.push(t("scoreSwapped", { planned: t(`scorePlanned_${scored.planned}`) }));
   if (scored.approx) parts.push(t("scoreApprox"));
+  if (scored.eased) parts.push(t("scoreEased", { why: scored.eased.reason ? t(`excuse_${scored.eased.reason}`).toLowerCase() : t("scoreEasedFeel", { feel: scored.eased.feel }) }));
   return parts.join(" · ");
 }
 
@@ -216,8 +217,10 @@ function lastWeek(scored, workouts, log, sport) {
       : excuse ? `${excuseText(excuse)} · ${t("summaryPlanned", { planned: t(`scorePlanned_${planned.type}`) })}` : t("summaryMissed", { planned: t(`scorePlanned_${planned.type}`) });
     const textCell = ridden.length ? daysWorkouts(ridden.map((item) => item.entry), day, sport) : node("span", { class: "diary-plan-text" }, text);
     const whyCell = node("span", { class: "diary-plan-why-cell" });
-    if (!ridden.length) {
-      const why = node("button", { type: "button", class: "link-button diary-plan-why" }, excuse ? t("excuseEdit") : t("excuseAsk"));
+    {
+      // Ridden: why it went easier (illness, fatigue), which the score then takes into account.
+      const given = excused[day];
+      const why = node("button", { type: "button", class: "link-button diary-plan-why" }, ridden.length ? (given ? excuseText(given) : t("easedAsk")) : excuse ? t("excuseEdit") : t("excuseAsk"));
       why.addEventListener("click", () => openExcuse(day, render));
       whyCell.append(why);
     }

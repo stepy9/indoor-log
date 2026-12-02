@@ -12,6 +12,8 @@ const round = (value) => Math.round(value);
 // the plan back for the week after; the others are no reason to ease off.
 export const excuseReasons = ["illness", "injury", "fatigue", "work", "travel", "family", "time", "rest", "other"];
 export const healthReasons = new Set(["illness", "injury"]);
+// The reasons that make a day ridden easier on purpose: a workout under its zone or its power is then no fault.
+export const easedReasons = new Set(["illness", "injury", "fatigue"]);
 
 // The excuses with the days from to (both kept) set to the reason, or cleared with none.
 // excuses: { "YYYY-MM-DD": { reason, note } }.
@@ -97,8 +99,10 @@ function weighted(kind, shares) {
 // drift: percent or null, laps: [{ seconds, power }], testHalves: [first, second] average power or null }.
 // planned: plannedDay or null (no plan for the day: the kind ridden is scored by the targets given in fallback).
 // Scored as what was ridden: an FTP test, intervals, or a steady workout (as the minimal one when only that was
-// planned or it came no longer than it). { score, as, planned, swapped, parts: [{ key, share, ...params }] } or null.
-export function scoreWorkout(facts, planned, fallback = null) {
+// planned or it came no longer than it). eased: { reason } or { feel } when the day was ridden easier on purpose
+// (illness, fatigue, a poor day): under zone 2 then counts whole and the intervals' power is left out.
+// { score, as, planned, swapped, eased, parts: [{ key, share, ...params }] } or null.
+export function scoreWorkout(facts, planned, fallback = null, eased = null) {
   const targets = planned ?? fallback;
   if (!targets) return null;
   const type = planned?.type ?? null;
@@ -132,7 +136,7 @@ export function scoreWorkout(facts, planned, fallback = null) {
     if (!planned && !work.length) return null;
     const repeats = part("repeats", clamp(work.length / plan.repeats), { done: work.length, planned: plan.repeats });
     const hit = work.filter((lap) => lap.power >= floor).length;
-    const power = part("power", plan.watts && work.length ? hit / work.length : null, { hit, of: work.length, watts: plan.watts?.[0] ?? null });
+    const power = part("power", plan.watts && work.length && !eased ? hit / work.length : null, { hit, of: work.length, watts: plan.watts?.[0] ?? null });
     // The rests easy: the laps between under 80 % of the work's floor.
     const rests = facts.laps.filter((lap) => !work.includes(lap) && lap.seconds >= plan.rest * 60 * 0.5 && lap.power > 0);
     const rest = part("rest", rests.length && work.length ? rests.filter((lap) => lap.power < floor * 0.8).length / rests.length : null);
@@ -156,8 +160,8 @@ export function scoreWorkout(facts, planned, fallback = null) {
       // stroke rate changing); the progression's build left out of its zone 2 by the facts.
       as = facts.extra === "progression" || facts.extra === "technique" ? facts.extra : type === "long" ? "long" : "usual";
       const plannedMinutes = facts.extraMinutes ?? (as === "long" ? targets.longMinutes : targets.usualMinutes);
-      // In zone 2 counts whole, below it half (easy, if not the aim), above it nothing.
-      const zone = part("zone", heartTotal ? (facts.heart.inside + facts.heart.below * 0.5) / heartTotal : null, { inside: heartTotal ? round((facts.heart.inside / heartTotal) * 100) : null, above: heartTotal ? round((facts.heart.above / heartTotal) * 100) : null });
+      // In zone 2 counts whole, below it half (easy, if not the aim; whole on a day eased), above it nothing.
+      const zone = part("zone", heartTotal ? (facts.heart.inside + facts.heart.below * (eased ? 1 : 0.5)) / heartTotal : null, { inside: heartTotal ? round((facts.heart.inside / heartTotal) * 100) : null, above: heartTotal ? round((facts.heart.above / heartTotal) * 100) : null });
       const time = part("time", plannedMinutes ? clamp(facts.minutes / plannedMinutes) : null, { done: round(facts.minutes), planned: plannedMinutes });
       // The heart drifting up to 5 % is fine, from 10 % on it is the full loss.
       const driftValue = facts.extra ? null : facts.drift;
@@ -171,7 +175,7 @@ export function scoreWorkout(facts, planned, fallback = null) {
   const inPlace = (as === "minimal" || as === "progression" || as === "technique") ? type === "usual" || type === "long"
     : as === "pyramid" ? type === "intervals" : as === "ftpTest" ? type?.startsWith("ftpTest") : false;
   const swapped = Boolean(type) && type !== as && !inPlace;
-  return { score, as, planned: type, swapped, approx: !planned, parts };
+  return { score, as, planned: type, swapped, approx: !planned, eased, parts };
 }
 
 // One week of the plan against the workouts: the training days planned and ridden, the longer workouts and the
