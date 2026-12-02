@@ -61,7 +61,7 @@ export const breathPhases = {
 // that braces the trunk, a stretch held, or a move. null for the breathing exercises, which lead the breath themselves.
 const braced = new Set(["plank", "sidePlank"]);
 export function breathKind(id, exercise) {
-  if (exercise.style === "breath") return null;
+  if (exercise.style === "breath" || exercise.style === "drills") return null;
   if (id.startsWith("roll") && exercise.gear === "roller") return "roll";
   if (exercise.hold) return braced.has(id) || ["stability", "gear"].includes(exercise.style) ? "brace" : "relax";
   return "flow";

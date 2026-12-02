@@ -2,7 +2,7 @@ import { cleanEntries } from "./entries.js";
 import { mean } from "../stats.js";
 import { node, svgNode } from "./dom.js";
 import { dayMs, noon, todayKey } from "../dates.js";
-import { dayRich, routineBlock, routineLog } from "./routine.js";
+import { dayRich, drillsBlock, routineBlock, routineLog } from "./routine.js";
 import { sessionRich, strengthBlock, strengthLog, stretchBlock, warmupBlock, warmupLog } from "./recovery.js";
 import { bestAverage, workoutKind } from "../analysis.js";
 import { addDays, dayKey, weekNumber } from "../diary.js";
@@ -473,6 +473,8 @@ function todayCard(result, scored, fatigue, entries, settings) {
     if (suggestions) main.append(suggestions);
     // Before a row, a warm-up for the back, shoulders and hips, longer before the hard days.
     if (result.sport === "rowing") extra(t("trainingBefore"), warmupBlock(showing.type, showing.day, now));
+    // Then, on the rower, a few minutes of technique drills, the stroke taken apart; kept as a set done today.
+    if (result.sport === "rowing") extra(t("drillsTitle"), drillsBlock(now));
   } else if (!done) main.append(node("p", { class: "field-note" }, t("trainingTodayFree")));
   // After today's row, its stretching: the set for the last one of the day, or a tick once done.
   const rowed = result.sport === "rowing" ? scored.filter((entry) => entry.day === now).map((entry) => entry.entry).sort((a, b) => a.startMs - b.startMs).at(-1) : null;

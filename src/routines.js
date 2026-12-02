@@ -6,6 +6,7 @@
 // the pelvis; balance does its five dumbbell moves one side at a time, more repeats on the weaker side.
 // No DOM here, so it is tested on its own.
 import { addDays, dayMs, noon, weekdayOf } from "./dates.js";
+import { rowDrills } from "./routine-exercises.js";
 import { afterWorkout, exerciseCatalog, exercises, restSeconds, steps as timedSteps, strengthPlan, strengthSession, switchSeconds, warmupBefore, warmupRest } from "./recovery.js";
 
 export const routineStyles = ["mobility", "flexibility", "yin", "pilates", "breath", "stability", "balance", "gear"];
@@ -30,7 +31,7 @@ export const routineMinutes = [5, 10, 15, 20];
 export const routineAims = ["keep", "gain"];
 // The sets around rowing, offered among the others under their own heading; each built as the Today card builds it,
 // its kind picked by hand instead of by the day's workout.
-export const trainingStyles = ["warmup", "stretch", "strength"];
+export const trainingStyles = ["warmup", "drills", "stretch", "strength"];
 export const warmupKinds = ["short", "full"];
 export const stretchKinds = ["easy", "long", "hard"];
 
@@ -75,7 +76,15 @@ export function buildRoutine(choice = {}) {
   if (choice.style === "warmup") return warmupSet(choice);
   if (choice.style === "stretch") return stretchSet(choice);
   if (choice.style === "strength") return strengthSet(choice);
+  if (choice.style === "drills") return drillsSet();
   return lengthSet(choice);
+}
+
+// Technique on the rower: the drills in their order, each counted in strokes, a short pause between to get set.
+export function drillsSet() {
+  const work = rowDrills.flatMap((id) => sidesOf(id, () => ({ reps: exercises[id].reps })));
+  const { steps, minutes } = stepsOf(work);
+  return { style: "drills", rounds: 1, exercises: rowDrills, seconds: {}, reps: Object.fromEntries(rowDrills.map((id) => [id, exercises[id].reps])), minutes, steps };
 }
 
 const minutesOf = (list) => Math.max(1, Math.round(list.reduce((sum, step) => sum + (step.seconds ?? step.reps * repSeconds), 0) / 60));
@@ -174,6 +183,7 @@ export function exerciseGroups(owned = gearTools) {
     { group: "balance", ids: unique(balanceMoves) },
     ...gearStyleTools.map((tool) => ({ group: tool, ids: unique(toolMoves(tool)) })),
     { group: "warmup", ids: unique(catalog.warmup.map((item) => item.id)) },
+    { group: "drills", ids: unique(rowDrills) },
     { group: "stretch", ids: unique(catalog.stretch.map((item) => item.id)) },
     { group: "strength", ids: unique(strengthPlan.exercises.map((item) => item.id)) },
   ];

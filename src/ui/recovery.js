@@ -70,7 +70,7 @@ export function dose(id, seconds = exercises[id].seconds, reps = null, side = nu
   // A breathing exercise: just its length.
   if (exercises[id].pattern) return `${minutesText(seconds)} min`;
   // A long hold (yin's) in minutes.
-  const time = reps ? t("strengthReps", { reps }) : hold && seconds >= 120 ? t("recoveryHoldForMinutes", { minutes: minutesText(seconds) }) : t(hold ? "recoveryHoldFor" : "recoveryMoveFor", { seconds });
+  const time = reps ? t(exercises[id].strokes ? "drillStrokes" : "strengthReps", { reps }) : hold && seconds >= 120 ? t("recoveryHoldForMinutes", { minutes: minutesText(seconds) }) : t(hold ? "recoveryHoldFor" : "recoveryMoveFor", { seconds });
   if (side && sides > 1) return `${time} · ${t(`recoverySide_${side}`).toLocaleLowerCase()}`;
   return sides > 1 ? `${time} ${t("recoveryEachSide")}` : time;
 }
@@ -88,7 +88,7 @@ export const nameLine = (id) => {
   line.append(" ", tags);
   return line;
 };
-const modeKind = (id) => (exercises[id].pattern ? "breath" : exercises[id].hold ? "hold" : "move");
+const modeKind = (id) => (exercises[id].pattern ? "breath" : exercises[id].strokes ? "rower" : exercises[id].hold ? "hold" : "move");
 const modeTag = (id) => element("span", `exercise-mode is-${modeKind(id)}`, t(`recoveryMode_${modeKind(id)}`));
 
 
@@ -164,7 +164,7 @@ function announce(coming) {
   // inside the sentence, the side after it.
   const name = t(`recovery_${coming.id}`).toLocaleLowerCase();
   const side = coming.side === 1 || coming.alone ? `, ${t(`recoverySide_${coming.side}`).toLocaleLowerCase()}` : "";
-  const amount = coming.reps ? t("speakReps", { reps: coming.reps }) : hold && coming.seconds >= 120 ? spokenMinutes(coming.seconds) : t(hold ? "speakHold" : "speakMove", { seconds: coming.seconds });
+  const amount = coming.reps ? t(exercises[coming.id].strokes ? "speakStrokes" : "speakReps", { reps: coming.reps }) : hold && coming.seconds >= 120 ? spokenMinutes(coming.seconds) : t(hold ? "speakHold" : "speakMove", { seconds: coming.seconds });
   // The first exercise of the last of several rounds says so first.
   const rounds = Math.max(1, ...player.list.map((item) => item.round ?? 1));
   const lastRound = rounds > 1 && coming.round === rounds && !player.list.slice(0, player.list.indexOf(coming)).some((item) => item.type === "work" && item.round === rounds);
@@ -205,7 +205,7 @@ function showStep() {
   const coming = player.list[player.index + 1];
   // In work the side, if any, and whether to hold or move.
   const mode = t(`recoveryMode_${modeKind(id)}`);
-  const what = work && step.reps ? t("strengthReps", { reps: step.reps }) : mode;
+  const what = work && step.reps ? t(exercises[id].strokes ? "drillStrokes" : "strengthReps", { reps: step.reps }) : mode;
   byId("recoveryPlayerPhase").textContent = work ? (step.side ? `${t(`recoverySide_${step.side}`)} · ${what}` : what) : coming?.alone ? t(`recoveryReadyOnly_${coming.side}`) : coming?.side === 2 ? t("recoverySwitch") : coming?.side === 1 ? t("recoveryReadySide") : t("recoveryNext");
   byId("recoveryPlayerName").textContent = t(`recovery_${id}`);
   byId("recoveryPlayerHow").textContent = t(`recoveryHow_${id}`);

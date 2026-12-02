@@ -966,4 +966,14 @@ export const routineExercises = {
   bosuBalance: build(bosuBalance, { style: "gear", gear: "bosu", hold: true, seconds: 30, sides: 2, areas: ["legs"] }),
   bosuPlank: build(bosuPlank, { style: "gear", gear: "bosu", hold: true, seconds: 40, sides: 1, areas: ["back", "shoulders"] }),
   bosuLunge: build(bosuLunge, { style: "gear", gear: "bosu", reps: 8, seconds: 40, sides: 2, areas: ["legs", "hips"] }),
+  // On the rower: technique drills, each counted in strokes and ended with Done, no figure. The stroke taken apart,
+  // arms first and the legs last as the reverse pick drill builds it, then the legs alone and one leg at a time.
+  rowArms: { style: "drills", reps: 10, sides: 1, strokes: true },
+  rowArmsBody: { style: "drills", reps: 15, sides: 1, strokes: true },
+  rowHalfSlide: { style: "drills", reps: 10, sides: 1, strokes: true },
+  rowLegs: { style: "drills", reps: 15, sides: 1, strokes: true },
+  rowSingleLeg: { style: "drills", reps: 8, sides: 2, strokes: true },
+  rowFull: { style: "drills", reps: 20, sides: 1, strokes: true },
 };
+// The drills in the order they run.
+export const rowDrills = ["rowArms", "rowArmsBody", "rowHalfSlide", "rowFull", "rowLegs", "rowSingleLeg"];

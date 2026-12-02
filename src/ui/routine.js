@@ -368,6 +368,7 @@ function render() {
   byId("routineNote").textContent = custom ? "" : training ? (
     set.style === "warmup" ? t(`exercisesWarmupSet_${set.kind}`)
       : set.style === "stretch" ? t(`exercisesStretchSet_${set.kind}`)
+        : set.style === "drills" ? t("drillsNote")
         : t("routineNote_strengthLevel", { rounds: set.rounds })
   ) : [
     ...(set.style === "gear" && !set.steps.length ? [] : [t(`routineNote_${set.style === "stability" && !current(picked).ball ? "stabilityNoBall" : set.style}`, { time: hold >= 120 ? `${minutesText(hold)} min` : `${hold} s`, extra: weakerExtra, tool: t(`routineGear_${set.tool}`) })]),
@@ -588,6 +589,18 @@ export function setupRoutine() {
 // For the Training tab's day: the set planned for it with a button running it (until one of its style is done),
 // what was done, and a button choosing any set. recovery: { reason, minutes } from the load, offering a yin set
 // until a yin one is done that day.
+// Technique on the rower before today's row, for the Training tab's day: a button running the drills, counted in
+// strokes and ticked off with Done, or a tick once done today.
+export function drillsBlock(day = todayKey(zone)) {
+  if ((routineLog()[day] ?? []).some((item) => item.style === "drills")) return element("p", "training-today-done strength-done", t("drillsDoneToday"));
+  const set = buildRoutine({ style: "drills" });
+  const block = element("div", "warmup-block");
+  const head = element("div", "warmup-head");
+  head.append(button("outline-button warmup-button", t("drillsStart", { minutes: set.minutes }), () => playSet(set, day)), element("span", "field-note warmup-note", t("drillsNote")));
+  block.append(head);
+  return block;
+}
+
 export function routineBlock(day = todayKey(zone), { recovery = null } = {}) {
   const block = element("div", "warmup-block");
   const done = routineLog()[day] ?? [];
