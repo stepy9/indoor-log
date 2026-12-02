@@ -313,6 +313,7 @@ const asBody = new Set([
   "shoelace", "latStretch", "dragon", "rollGlutes", "deadBug", "sidePlank", "lungeReach", "forearmOpen", "ankleRock",
   "tricepsOverhead", "rollingBall", "singleLegStretch", "doubleLegStretch", "swimming", "ballOblique", "bridgePress",
   "rollThoracic", "rollQuads", "rollCalves", "bandRow",
+  "rowArms", "rowArmsBody", "rowHalfSlide", "rowFull", "rowLegs", "rowSingleLeg",
 ]);
 // Those of them whose every view faces us, though named a side view.
 const facingAll = new Set(["triangle", "bosuBalance"]);

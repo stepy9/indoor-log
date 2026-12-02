@@ -2298,3 +2298,4 @@ body.is-exercises-page .app-nav button[aria-pressed="true"]:not(.app-nav-exercis
 .routine-other-item { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
 .routine-editing-actions { display: flex; gap: 14px; }
 .routine-edit-delete { color: var(--danger-ink, var(--danger)); }
+.exercise-mode.is-rower { color: var(--accent-ink); background: var(--accent-soft); }

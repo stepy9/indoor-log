@@ -867,6 +867,62 @@ function yinSquat() {
 
 const build = (make, extra) => ({ ...make(), ...extra });
 
+// ---- On the rower, seen from the side facing left: the flywheel and the footplate on the left, the seat sliding
+// on the rail. Each drill moves between its catch and its finish; the chain runs from the flywheel to the hands.
+// A joint between two points a set length from each, bent to the given side (1: up for a knee, -1: down for an
+// elbow).
+function joint(a, b, first, second, side) {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const span = Math.min(Math.hypot(dx, dy), first + second - 0.5);
+  const along = (first * first - second * second + span * span) / (2 * span);
+  const off = Math.sqrt(Math.max(0, first * first - along * along));
+  const ux = dx / Math.hypot(dx, dy);
+  const uy = dy / Math.hypot(dx, dy);
+  // The normal pointing up (negative y) for side 1.
+  const nx = uy > 0 ? uy : -uy;
+  const ny = uy > 0 ? -ux : ux;
+  const sign = (ny < 0 ? 1 : -1) * side;
+  return [Math.round(a[0] + ux * along + nx * off * sign), Math.round(a[1] + uy * along + ny * off * sign)];
+}
+const rowerProps = [
+  { x: 8, y: 96, width: 24, height: 36, rx: 9 },
+  { x: 22, y: 128, width: 186, height: 5, rx: 2 },
+  { x: 36, y: 108, width: 6, height: 24, rx: 2 },
+  { x: 30, y: 133, width: 5, height: 17, rx: 2 },
+  { x: 196, y: 133, width: 5, height: 17, rx: 2 },
+];
+const flywheel = [28, 110];
+const ankle = [46, 122];
+// A pose on the rower: where the hip is along the rail (0 at the catch, 1 legs straight), the trunk's angle (-118
+// forward, -70 leaning back) and the hands reaching out or drawn to the ribs. free: the far leg out of the strap,
+// its foot on the floor beside.
+function onRower({ slide, lean, pulled, free = false }) {
+  const k = kit(0.8);
+  const reach = k.size.thigh + k.size.shin - 1;
+  const hip = [Math.round(80 + (ankle[0] + reach - 80) * slide), 124];
+  const leg = (foot) => [hip, joint(hip, foot, k.size.thigh, k.size.shin, 1), foot];
+  const near = leg(ankle);
+  const far = free ? leg([hip[0] - 40, 146]) : leg(ankle);
+  const body = k.trunk(hip, lean, { neck: lean + 8 });
+  const arm = () => {
+    const hand = pulled ? at(at(hip, k.size.trunk * 0.62, lean), 8, 180) : at(body.shoulder, k.size.upper + k.size.fore - 2, Math.atan2(flywheel[1] - body.shoulder[1], flywheel[0] - body.shoulder[0]) / rad);
+    return [body.shoulder, joint(body.shoulder, hand, k.size.upper, k.size.fore, -1), hand];
+  };
+  const arms = [arm(), arm()];
+  const feet = [k.toe(far, free ? 180 : -75), k.toe(near, -75)];
+  return { ...pose(body, arms, [far, near], feet), strap: [flywheel, arms[1][2]], held: true };
+}
+const catchAt = { slide: 0, lean: -118, pulled: false };
+const finishAt = { slide: 1, lean: -70, pulled: true };
+const drill = (from, to, focus) => () => ({ props: rowerProps, far: { arms: [0], legs: [0] }, poses: [onRower(from), onRower(to)], focus });
+const rowArms = drill({ slide: 1, lean: -70, pulled: false }, finishAt, ["arm1"]);
+const rowArmsBody = drill({ slide: 1, lean: -118, pulled: false }, finishAt, ["trunk", "arm1"]);
+const rowHalfSlide = drill({ slide: 0.5, lean: -118, pulled: false }, finishAt, ["leg1", "trunk", "arm1"]);
+const rowFull = drill(catchAt, finishAt, ["leg1", "trunk", "arm1"]);
+const rowLegs = drill(catchAt, { slide: 1, lean: -118, pulled: false }, ["leg0", "leg1"]);
+const rowSingleLeg = drill({ ...catchAt, free: true }, { slide: 1, lean: -118, pulled: false, free: true }, ["leg1"]);
+
 // Styles: "mobility" moved, "flexibility" and "yin" held. areas: "hips", "back", "shoulders", "legs".
 // book: the video's number in the book, so its own video can be looked up.
 export const routineExercises = {
@@ -968,12 +1024,12 @@ export const routineExercises = {
   bosuLunge: build(bosuLunge, { style: "gear", gear: "bosu", reps: 8, seconds: 40, sides: 2, areas: ["legs", "hips"] }),
   // On the rower: technique drills, each counted in strokes and ended with Done, no figure. The stroke taken apart,
   // arms first and the legs last as the reverse pick drill builds it, then the legs alone and one leg at a time.
-  rowArms: { style: "drills", reps: 10, sides: 1, strokes: true },
-  rowArmsBody: { style: "drills", reps: 15, sides: 1, strokes: true },
-  rowHalfSlide: { style: "drills", reps: 10, sides: 1, strokes: true },
-  rowLegs: { style: "drills", reps: 15, sides: 1, strokes: true },
-  rowSingleLeg: { style: "drills", reps: 8, sides: 2, strokes: true },
-  rowFull: { style: "drills", reps: 20, sides: 1, strokes: true },
+  rowArms: build(rowArms, { style: "drills", reps: 10, sides: 1, strokes: true }),
+  rowArmsBody: build(rowArmsBody, { style: "drills", reps: 15, sides: 1, strokes: true }),
+  rowHalfSlide: build(rowHalfSlide, { style: "drills", reps: 10, sides: 1, strokes: true }),
+  rowLegs: build(rowLegs, { style: "drills", reps: 15, sides: 1, strokes: true }),
+  rowSingleLeg: build(rowSingleLeg, { style: "drills", reps: 8, sides: 2, strokes: true }),
+  rowFull: build(rowFull, { style: "drills", reps: 20, sides: 1, strokes: true }),
 };
 // The drills in the order they run.
 export const rowDrills = ["rowArms", "rowArmsBody", "rowHalfSlide", "rowFull", "rowLegs", "rowSingleLeg"];

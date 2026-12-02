@@ -289,6 +289,12 @@ export function bodyBetween(a, b, t, { chain, hung }) {
   const pose = { ...a, body: out };
   if (a.ball && b.ball) pose.ball = a.ball.map((value, index) => value + (b.ball[index] - value) * t);
   if (a.strap && b.strap) pose.strap = chain(a.strap, b.strap, t);
+  // A chain held in the hand (the rower's) ends at the wrist nearest it, so it keeps to the hand on the way.
+  if (pose.strap && a.held) {
+    const end = b.strap.at(-1);
+    const wrist = ["lWrist", "rWrist"].filter((name) => b.body[name]).sort((x, y) => Math.hypot(b.body[x][0] - end[0], b.body[x][1] - end[1]) - Math.hypot(b.body[y][0] - end[0], b.body[y][1] - end[1]))[0];
+    if (wrist) pose.strap = [a.strap[0], out[wrist]];
+  }
   return pose;
 }
 
@@ -351,7 +357,7 @@ export function bodyFromLines(view, { facing = false } = {}) {
         [`${side}Knee`]: knee, [`${side}Ankle`]: ankle, [`${side}Toe`]: pose.feet?.[leg[side]] ?? [ankle[0] + sx * 12 * scale, ankle[1] + sy * 12 * scale],
       });
     }
-    return { body, ...(pose.ball ? { ball: pose.ball } : {}), ...(pose.strap ? { strap: pose.strap } : {}) };
+    return { body, ...(pose.ball ? { ball: pose.ball } : {}), ...(pose.strap ? { strap: pose.strap } : {}), ...(pose.held ? { held: true } : {}) };
   };
   // Its focus on the trunk and the limbs, named by side now.
   const named = (name) => {
