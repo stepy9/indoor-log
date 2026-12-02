@@ -143,6 +143,9 @@ const sounds = {
 // the same bell. Spoken a moment after the tones, so the two do not overlap.
 // The line waiting to be said, cleared by a newer one or by the player stopping, so nothing is said after it closes.
 let pendingSpeech = null;
+let speechQueued = false;
+// Whether a line is still being said or waits to be: a paced exercise starts once it is through.
+const speechBusy = () => { try { return soundOn() && (speechQueued || Boolean(window.speechSynthesis?.speaking)); } catch { return false; } };
 function speak(text, delay = 500) {
   try {
     const synth = window.speechSynthesis;
@@ -154,11 +157,13 @@ function speak(text, delay = 500) {
     const voice = synth.getVoices().find((item) => item.lang?.replace("_", "-") === lang) ?? synth.getVoices().find((item) => item.lang?.startsWith(lang.slice(0, 2)));
     if (voice) utterance.voice = voice;
     clearTimeout(pendingSpeech);
-    pendingSpeech = setTimeout(() => synth.speak(utterance), delay);
+    speechQueued = true;
+    pendingSpeech = setTimeout(() => { speechQueued = false; synth.speak(utterance); }, delay);
   } catch { /* no speech */ }
 }
 const quiet = () => {
   clearTimeout(pendingSpeech);
+  speechQueued = false;
   try { window.speechSynthesis?.cancel(); } catch { /* no speech */ }
 };
 function announce(coming) {
@@ -229,7 +234,7 @@ function showStep() {
   byId("recoveryPlayerFigure").hidden = !art.length;
   // Repeats have no clock: their count shows and "done" ends them; the pause has nothing to stop then.
   const counted = work && step.reps && !paced(step);
-  player.paced = paced(step) ? { seconds: step.reps * repLength(step.id), key: null } : null;
+  player.paced = paced(step) ? { seconds: step.reps * repLength(step.id), key: null, waitUntil: Date.now() + 6000 } : null;
   dialog.classList.toggle("is-reps", Boolean(counted));
   byId("recoveryPlayerSkip").textContent = t(counted ? "strengthDoneStep" : "recoverySkip");
   if (counted) {
@@ -291,6 +296,18 @@ function tick() {
 // A paced repeat's moment: the count on the clock ("3/12"), the phase above the name, each phase said as it starts
 // (a short hold too, so the stop is felt), the next step once the last repeat is through.
 function paceTick(step) {
+  // The next exercise's name may still be being said as the pause ends: the repeats wait for it (6 s at most), so
+  // the first word of the tempo does not cut it off. The figure starts again with them.
+  if (player.paced.waitUntil) {
+    if (speechBusy() && Date.now() < player.paced.waitUntil) {
+      player.endsAt = Date.now() + player.paced.seconds * 1000;
+      byId("recoveryPlayerClock").textContent = `0/${step.reps}`;
+      return;
+    }
+    player.paced.waitUntil = null;
+    player.endsAt = Date.now() + player.paced.seconds * 1000;
+    for (const svg of byId("recoveryPlayerFigure").querySelectorAll("svg.recovery-figure")) svg.setCurrentTime?.(0);
+  }
   const gone = Math.max(0, player.paced.seconds - (player.endsAt - Date.now()) / 1000);
   if (gone >= player.paced.seconds) return advance();
   const { rep, phase, key } = paceAt(step.id, gone);
