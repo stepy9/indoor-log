@@ -187,8 +187,13 @@ function announce(coming) {
   // How to breathe with it: its own cue, else one for its kind (none for the breathing exercises).
   const kind = breathKind(coming.id, exercises[coming.id]);
   const breath = exercises[coming.id].breath ? ` ${t(`recoveryBreath_${coming.id}`)}` : kind ? ` ${t(`breathKind_${kind}`)}` : "";
-  speak(`${lastRound ? `${t("speakLastRound")} ` : ""}${t("speakNext", { name })}${side}. ${amount}.${breath}`);
+  const text = `${lastRound ? `${t("speakLastRound")} ` : ""}${t("speakNext", { name })}${side}. ${amount}.${breath}`;
+  speak(text);
+  return text;
 }
+// The pause a line needs to be said whole before the last three seconds' ticks: the half second before it starts,
+// about 12 characters a second, a little to spare and the ticks.
+const sayingSeconds = (text) => (text && soundOn() ? Math.ceil(0.5 + text.length / 12 + 0.5 + 3) : 0);
 
 // A long hold (yin's) said in minutes, as the screen shows it: "Výdrž dvě a půl minuty", "Hold for 3 minutes".
 // Czech says the number as a word, so it agrees with "minuty" (2–4) or "minut" (5 on); a half reads "a půl minuty".
@@ -247,15 +252,16 @@ function showStep() {
     byId("recoveryPlayerClock").textContent = `${step.reps}×`;
     return;
   }
-  // The pause between rounds says so first and names the next exercise in its last ten seconds; any other pause
+  // The pause between rounds says so first and names the next exercise in its last twelve seconds, time for the longest line before the ticks; any other pause
   // names it at once.
   player.roundPause = !work && step.seconds > 20;
   if (player.roundPause) {
     speak(t("speakRoundPause", { seconds: step.seconds }));
     byId("recoveryPlayerPhase").textContent = t("strengthRoundPause", { round: coming?.round ?? step.round });
   }
-  else if (!work) announce(coming);
-  const length = player.paced?.seconds ?? step.seconds;
+  // A pause before an exercise is made long enough for its announcement to be said whole.
+  const said = !work && !player.roundPause ? announce(coming) : null;
+  const length = player.paced?.seconds ?? Math.max(step.seconds, sayingSeconds(said));
   player.left = length;
   player.endsAt = Date.now() + length * 1000;
   player.ticked = null;
@@ -286,7 +292,7 @@ function tick() {
   if (player.said !== left) {
     // A circling move (turn) is told to change direction there.
     if (step.type === "work" && step.seconds >= 30 && left === Math.ceil(step.seconds / 2)) speak(t(exercises[step.id].turn ? "speakTurn" : "speakHalf"), 0);
-    if (player.roundPause && left === 10) announce(player.list[player.index + 1]);
+    if (player.roundPause && left === 12) announce(player.list[player.index + 1]);
     player.said = left;
   }
   // The last three seconds of a pause or a timed exercise tick, once each; the change then sounds as the next step starts.
