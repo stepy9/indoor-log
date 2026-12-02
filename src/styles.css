@@ -2309,3 +2309,4 @@ body.is-exercises-page .app-nav button[aria-pressed="true"]:not(.app-nav-exercis
 .exercise-mode.is-rower { color: var(--accent-ink); background: var(--accent-soft); }
 .recovery-pace + .recovery-sound { margin-left: 0; }
 .recovery-pace.is-off { opacity: .45; filter: grayscale(1); }
+.recovery-sound { display: inline-grid; place-items: center; padding: 0; line-height: 1; }
