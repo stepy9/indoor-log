@@ -8,7 +8,7 @@ import { dayKey, dayMs, todayKey } from "../dates.js";
 import { confirmDialog } from "./confirm.js";
 import { areasOf, gearStyleTools, gearTools, balanceReps, balanceWeak, pilatesLevels, breathTechniques, breathMinutes, buildRoutine, byLength, defaultDose, exerciseGroups, logRoutine, plannedRoutines, planItems, planHasSaved, togglePlanDay, withoutSaved, morningSet, morningSetId, weekCount, nextLevel, recordFeel, stabilityFeels, routineAims, routineAreas, routineMinutes, routineStyles, stabilityChains, stabilityLevels, weakerExtra, trainingStyles, warmupKinds, stretchKinds } from "../routines.js";
 import { exercises, strengthLevel } from "../recovery.js";
-import { dose, figures, minutesText, nameLine, openExercises, playSteps, strengthLog, warmupLog } from "./recovery.js";
+import { askStrengthFeel, dose, figures, minutesText, nameLine, openExercises, playSteps, strengthFeel, strengthLog, warmupLog } from "./recovery.js";
 import { videoButton } from "./video.js";
 import { hoverTip, richTip } from "./info.js";
 import { saveDefaults, savedDefaults, settingsChanged } from "./preferences.js";
@@ -49,7 +49,7 @@ const current = (picked = choice()) => {
   if (picked.mode === "custom") return { style: "custom", custom: picked.custom ?? [] };
   const tools = ownTools();
   // The sets around rowing: the short warm-up's and the stretching's turn by today, strength at the level reached.
-  const around = { day: todayKey(zone), strengthSteps: strengthLevel(strengthLog(), todayKey(zone)).steps };
+  const around = { day: todayKey(zone), strengthSteps: strengthLevel(strengthLog(), todayKey(zone), strengthFeel()).steps };
   return { ...picked, ...around, ball: picked.ball !== false, tool: tools.includes(picked.tool) ? picked.tool : tools[0] ?? null };
 };
 
@@ -467,7 +467,7 @@ function playSet(set, day, { intro = true } = {}) {
     doneKey: set.style === "warmup" ? "warmupDone" : set.style === "strength" ? "strengthDone" : "routineDone",
     doneNote: t(set.style === "stability" ? "routineDoneNoteStability" : "routineDoneNote"),
     ...(intro ? { intro: { title: setText(set), note: "", exercises: [...new Set(set.exercises)].map((id) => ({ id, seconds: set.seconds[id], reps: set.reps?.[id] })) } } : {}),
-    after: askFeel(set, day),
+    after: set.style === "strength" ? askStrengthFeel(day) : askFeel(set, day),
     onDone: async () => {
       // A stretching on a day rowed ticks that workout, as after it on the Today card; on another day it is a set.
       const rowed = set.style === "stretch" ? await unstretched(day) : null;

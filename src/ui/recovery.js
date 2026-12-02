@@ -2,7 +2,7 @@
 // work, each exercise with its dose, how-to and, where it has one, a figure moving between its two poses in time with
 // the breath. A button runs the set step by step, full screen on a phone: a countdown per exercise and side, a short
 // rest between, and at the end the set is marked done.
-import { dayMs } from "../dates.js";
+import { dayMs, noon } from "../dates.js";
 import { element } from "./dom.js";
 import { afterWorkout, sessionDetail, exerciseViews, exercises, paceAt, repLength, steps, strengthLevel, strengthSession, strengthToday, warmupBefore, warmupRest } from "../recovery.js";
 import { saveDefaults, savedDefaults, settingsChanged } from "./preferences.js";
@@ -609,6 +609,41 @@ export function setupExercises(beforeOpen = () => {}) {
 
 // The days strength work was done, kept with the synced settings: { "YYYY-MM-DD": true }.
 export const strengthLog = () => savedDefaults().strengthLog ?? {};
+export const strengthFeel = () => savedDefaults().strengthFeel ?? {};
+
+// At the end of a strength session: how it went. The answer, kept by day, is what moves the level (two easy in a
+// row up, two hard back); the line under it says what comes of it next time. Changing one's mind recounts.
+export function askStrengthFeel(day) {
+  return (holder) => {
+    holder.append(element("p", "stability-feel-title", t("strengthFeelTitle")));
+    const row = element("div", "stability-feel-row");
+    const buttons = element("div", "segmented");
+    buttons.setAttribute("role", "group");
+    buttons.setAttribute("aria-label", t("strengthFeelTitle"));
+    const result = element("span", "stability-feel-result");
+    const answer = (feel) => {
+      const without = Object.fromEntries(Object.entries(strengthFeel()).filter(([key]) => key !== day));
+      const feels = { ...without, [day]: feel };
+      saveDefaults({ strengthFeel: feels });
+      const after = new Date(noon(day) + dayMs).toISOString().slice(0, 10);
+      const before = strengthLevel(strengthLog(), after, without).steps;
+      const next = strengthLevel(strengthLog(), after, feels).steps;
+      for (const item of buttons.children) item.setAttribute("aria-pressed", String(item.dataset.feel === feel));
+      result.textContent = t(next > before ? "strengthFeelUp" : next < before ? "strengthFeelDown" : `strengthFeelSame_${feel}`);
+      settingsChanged();
+    };
+    buttons.append(...["easy", "ok", "hard"].map((feel) => {
+      const item = element("button", "", t(`feel_${feel}`));
+      item.type = "button";
+      item.dataset.feel = feel;
+      item.setAttribute("aria-pressed", String(strengthFeel()[day] === feel));
+      item.addEventListener("click", () => answer(feel));
+      return item;
+    }));
+    row.append(buttons, result);
+    holder.append(row);
+  };
+}
 
 // A day's strength session or warm-up as lines: each exercise with its repeats or time (per side where it has two).
 // { rounds, lines } or null when not done that day.
@@ -620,7 +655,7 @@ export function sessionLines(kind, day) {
 
 // The same as rows for a rich tooltip: { rounds, parts: [{ label, value }] }, the value the dose ("8× na stranu").
 export function sessionParts(kind, day) {
-  const detail = sessionDetail(kind, (kind === "strength" ? strengthLog() : warmupLog())[day], day, strengthLog());
+  const detail = sessionDetail(kind, (kind === "strength" ? strengthLog() : warmupLog())[day], day, strengthLog(), strengthFeel());
   if (!detail) return null;
   const dose = (item) => item.reps ? `${item.reps}×` : item.seconds ? `${item.seconds} s` : "";
   const parts = detail.items.map((item) => ({ label: t(`recovery_${item.id}`), value: [dose(item), item.sides > 1 && dose(item) ? t("sessionPerSide") : ""].filter(Boolean).join(" ") }));
@@ -648,7 +683,7 @@ export function strengthBlock(today, { type = null, taper = null } = {}) {
   const state = strengthToday(log, today, { type, taper });
   if (state.rest === "today") return element("p", "training-today-done strength-done", t("strengthDoneToday"));
   if (!state.due) return null;
-  const level = strengthLevel(log, today);
+  const level = strengthLevel(log, today, strengthFeel());
   const session = strengthSession(level.steps);
   const block = element("div", "warmup-block strength-block");
   const head = element("div", "warmup-head");
@@ -660,6 +695,7 @@ export function strengthBlock(today, { type = null, taper = null } = {}) {
     doneKey: "strengthDone",
     doneNote: t("strengthDoneNote"),
     intro: { title: t("strengthStart", { minutes: session.minutes }), note: t("strengthIntro", { rounds: session.rounds }), exercises: session.doses },
+    after: askStrengthFeel(today),
     onDone: () => {
       saveDefaults({ strengthLog: { ...strengthLog(), [today]: session.doses.map((dose) => dose.id) } });
       settingsChanged();

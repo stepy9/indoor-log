@@ -241,3 +241,18 @@ test("a paced repeat goes out, holds, comes back and stops, and the set's time f
   const base = strengthSession(0);
   assert.ok(base.minutes >= 12 && base.minutes <= 17, String(base.minutes));
 });
+
+test("the strength level moves by the answers after the sessions, the earlier half steps kept", async () => {
+  const { strengthLevel } = await import("../src/recovery.js");
+  // Two sessions before the answers began: a step.
+  const log = { "2026-11-26": [], "2026-11-30": [], "2026-12-03": [], "2026-12-06": [], "2026-12-09": [], "2026-12-12": [], "2026-12-15": [] };
+  assert.equal(strengthLevel(log, "2026-12-16").steps, 1);
+  assert.equal(strengthLevel(log, "2026-12-16", { "2026-12-03": "easy", "2026-12-06": "easy" }).steps, 2);
+  // An answer between breaks the run; one not given changes nothing.
+  assert.equal(strengthLevel(log, "2026-12-16", { "2026-12-03": "easy", "2026-12-06": "ok", "2026-12-09": "easy" }).steps, 1);
+  assert.equal(strengthLevel(log, "2026-12-16", { "2026-12-03": "easy", "2026-12-09": "easy" }).steps, 2);
+  assert.equal(strengthLevel(log, "2026-12-16", { "2026-12-03": "hard", "2026-12-06": "hard" }).steps, 0);
+  // After a step the run starts again: three easy give one step, four give two.
+  assert.equal(strengthLevel(log, "2026-12-16", { "2026-12-03": "easy", "2026-12-06": "easy", "2026-12-09": "easy" }).steps, 2);
+  assert.equal(strengthLevel(log, "2026-12-16", { "2026-12-03": "easy", "2026-12-06": "easy", "2026-12-09": "easy", "2026-12-12": "easy" }).steps, 3);
+});

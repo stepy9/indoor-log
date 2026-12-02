@@ -574,17 +574,30 @@ export const strengthPlan = {
 export const strengthPerWeek = 2;
 // A repeat's time, to tell how long a set of them takes.
 
-// The level strength work has reached, in steps of a repeat or five seconds: half a step for every session done,
-// and a step less for every full week of a break beyond two (between sessions, and from the last one to today),
-// never below the start. log: { "YYYY-MM-DD": true }. { steps, eased: the steps the break up to today took off }.
+// The level strength work has reached, in steps of a repeat or five seconds. It goes by how the sessions felt
+// (feels: { day: "easy" | "ok" | "hard" }, asked after each): the last two answers both easy, a step up; both hard,
+// a step back; a session not answered changes nothing. Sessions before strengthFeelFrom counted half a step each,
+// as the level grew then, so the level reached is kept. A step less for every full week of a break beyond two
+// (between sessions, and from the last one to today), never below the start. log: { "YYYY-MM-DD": exercises }.
+// { steps, eased: the steps the break up to today took off }.
 export const strengthBreakDays = 14;
-export function strengthLevel(log = {}, today = null) {
+export const strengthFeelFrom = "2026-12-03";
+export function strengthLevel(log = {}, today = null, feels = {}) {
   const days = Object.keys(log).filter((day) => log[day] && (!today || day <= today)).sort();
   const off = (from, to) => Math.max(0, Math.floor((Math.round((noon(to) - noon(from)) / dayMs) - strengthBreakDays) / 7));
   let level = 0;
+  let answers = [];
   days.forEach((day, index) => {
     if (index) level = Math.max(0, level - off(days[index - 1], day));
-    level += 0.5;
+    if (day < strengthFeelFrom) {
+      level += 0.5;
+      return;
+    }
+    if (!feels[day]) return;
+    answers = [...answers, feels[day]].slice(-2);
+    const both = (feel) => answers.length === 2 && answers.every((answer) => answer === feel);
+    if (both("easy")) { level = Math.floor(level) + 1; answers = []; }
+    else if (both("hard")) { level = Math.max(0, Math.floor(level) - 1); answers = []; }
   });
   const eased = today && days.length ? Math.min(Math.floor(level), off(days.at(-1), today)) : 0;
   return { steps: Math.max(0, Math.floor(level) - eased), eased };
@@ -625,11 +638,11 @@ export function strengthSession(level = 0) {
 // What a logged day's strength session or warm-up held: { rounds, items: [{ id, reps | seconds, sides }] }. The log keeps
 // the exercises (or true, before it did); the doses follow from the level the day was done at, the warm-up's times
 // from its set (the full one by its length). log: the strength log, for its level.
-export function sessionDetail(kind, logged, day, log = {}) {
+export function sessionDetail(kind, logged, day, log = {}, feels = {}) {
   if (!logged) return null;
   if (kind === "strength") {
     const before = Object.fromEntries(Object.entries(log).filter(([key]) => key !== day));
-    const session = strengthSession(strengthLevel(before, day).steps);
+    const session = strengthSession(strengthLevel(before, day, feels).steps);
     const ids = Array.isArray(logged) ? logged : session.doses.map((dose) => dose.id);
     const items = ids.map((id) => ({ ...(session.doses.find((dose) => dose.id === id) ?? { id }), sides: exercises[id]?.sides ?? 1 }));
     return { rounds: session.rounds, items };
