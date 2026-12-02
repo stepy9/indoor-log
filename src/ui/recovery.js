@@ -295,6 +295,7 @@ function tick() {
 
 // A paced repeat's moment: the count on the clock ("3/12"), the phase above the name, each phase said as it starts
 // (a short hold too, so the stop is felt), the next step once the last repeat is through.
+const paceLead = 0.4;
 function paceTick(step) {
   // The next exercise's name may still be being said as the pause ends: the repeats wait for it (6 s at most), so
   // the first word of the tempo does not cut it off. The figure starts again with them.
@@ -310,16 +311,20 @@ function paceTick(step) {
   }
   const gone = Math.max(0, player.paced.seconds - (player.endsAt - Date.now()) / 1000);
   if (gone >= player.paced.seconds) return advance();
-  const { rep, phase, key } = paceAt(step.id, gone);
   const pace = exercises[step.id].pace;
-  const word = { out: pace.outWord, back: pace.backWord, hold: "hold", rest: null }[phase];
+  const wordOf = (phase) => ({ out: pace.outWord, back: pace.backWord, hold: "hold", rest: null }[phase]);
+  const { rep, phase } = paceAt(step.id, gone);
+  const word = wordOf(phase);
   byId("recoveryPlayerClock").textContent = `${rep}/${step.reps}`;
   if (word) byId("recoveryPlayerPhase").textContent = `${step.side ? `${t(`recoverySide_${step.side}`)} · ` : ""}${t(`paceShow_${word}`)}`;
-  if (player.paced.key === key) return;
-  player.paced.key = key;
-  if (!word || (phase === "hold" && pace.hold < 1)) return;
-  // The last repeat's way out says so, so the end is no surprise.
-  speak(rep === step.reps && phase === "out" ? `${t("paceLast")} ${t(`paceSay_${word}`)}` : t(`paceSay_${word}`), 0);
+  // Said a little ahead, as speech takes a moment to start, so the word comes as the figure starts the move; the
+  // first word as the exercise starts.
+  const ahead = paceAt(step.id, Math.min(player.paced.seconds - 0.01, gone + paceLead));
+  if (player.paced.key === ahead.key) return;
+  player.paced.key = ahead.key;
+  const say = wordOf(ahead.phase);
+  if (!say || (ahead.phase === "hold" && pace.hold < 1)) return;
+  speak(t(`paceSay_${say}`), 0);
 }
 
 // The breath's phase now: [phase, seconds] of the pattern, by the time gone in the step. A new phase sets the circle
@@ -421,7 +426,7 @@ async function run() {
   dialog.classList.remove("is-intro");
   byId("recoveryPlayerIntro").hidden = true;
   showStep();
-  player.timer = setInterval(tick, 250);
+  player.timer = setInterval(tick, 100);
   // The screen stays on while the set runs, where the browser allows it.
   try { player.wakeLock = await navigator.wakeLock?.request("screen"); } catch { /* stays as it is */ }
 }
