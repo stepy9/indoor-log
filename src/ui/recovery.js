@@ -144,13 +144,17 @@ const sounds = {
 // The line waiting to be said, cleared by a newer one or by the player stopping, so nothing is said after it closes.
 let pendingSpeech = null;
 let speechQueued = false;
+let speaking = null;
 // Whether a line is still being said or waits to be: a paced exercise starts once it is through.
 const speechBusy = () => { try { return soundOn() && (speechQueued || Boolean(window.speechSynthesis?.speaking)); } catch { return false; } };
-function speak(text, delay = 500) {
+function speak(text, delay = 500, { queue = false } = {}) {
   try {
     const synth = window.speechSynthesis;
     if (!soundOn() || !synth || !text) return;
-    synth.cancel();
+    // A tempo's word is queued after the one being said, not cut in on: a browser given a line straight after
+    // cancel() at times drops it. Only a word still waiting its turn is dropped, so they do not pile up.
+    if (!queue) synth.cancel();
+    else if (synth.pending) synth.cancel();
     const lang = locale();
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = lang;
@@ -158,7 +162,8 @@ function speak(text, delay = 500) {
     if (voice) utterance.voice = voice;
     clearTimeout(pendingSpeech);
     speechQueued = true;
-    pendingSpeech = setTimeout(() => { speechQueued = false; synth.speak(utterance); }, delay);
+    // Kept while it is said: Chrome may drop a line whose utterance nothing holds any more.
+    pendingSpeech = setTimeout(() => { speechQueued = false; speaking = utterance; synth.speak(utterance); }, delay);
   } catch { /* no speech */ }
 }
 const quiet = () => {
@@ -324,7 +329,7 @@ function paceTick(step) {
   player.paced.key = ahead.key;
   const say = wordOf(ahead.phase);
   if (!say || (ahead.phase === "hold" && pace.hold < 1)) return;
-  speak(t(`paceSay_${say}`), 0);
+  speak(t(`paceSay_${say}`), 0, { queue: true });
 }
 
 // The breath's phase now: [phase, seconds] of the pattern, by the time gone in the step. A new phase sets the circle
