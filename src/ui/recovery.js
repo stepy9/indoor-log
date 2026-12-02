@@ -192,8 +192,8 @@ function announce(coming) {
   return text;
 }
 // The pause a line needs to be said whole before the last three seconds' ticks: the half second before it starts,
-// about 12 characters a second, a little to spare and the ticks.
-const sayingSeconds = (text) => (text && soundOn() ? Math.ceil(0.5 + text.length / 12 + 0.5 + 3) : 0);
+// about 12 characters a second, two seconds after it to get into position, and the ticks.
+const sayingSeconds = (text) => (text && soundOn() ? Math.ceil(0.5 + text.length / 12 + 2 + 3) : 0);
 
 // A long hold (yin's) said in minutes, as the screen shows it: "Výdrž dvě a půl minuty", "Hold for 3 minutes".
 // Czech says the number as a word, so it agrees with "minuty" (2–4) or "minut" (5 on); a half reads "a půl minuty".
@@ -252,7 +252,7 @@ function showStep() {
     byId("recoveryPlayerClock").textContent = `${step.reps}×`;
     return;
   }
-  // The pause between rounds says so first and names the next exercise in its last twelve seconds, time for the longest line before the ticks; any other pause
+  // The pause between rounds says so first and names the next exercise in its last fourteen seconds, time for the longest line and a moment before the ticks; any other pause
   // names it at once.
   player.roundPause = !work && step.seconds > 20;
   if (player.roundPause) {
@@ -292,7 +292,7 @@ function tick() {
   if (player.said !== left) {
     // A circling move (turn) is told to change direction there.
     if (step.type === "work" && step.seconds >= 30 && left === Math.ceil(step.seconds / 2)) speak(t(exercises[step.id].turn ? "speakTurn" : "speakHalf"), 0);
-    if (player.roundPause && left === 12) announce(player.list[player.index + 1]);
+    if (player.roundPause && left === 14) announce(player.list[player.index + 1]);
     player.said = left;
   }
   // The last three seconds of a pause or a timed exercise tick, once each; the change then sounds as the next step starts.
