@@ -924,6 +924,13 @@ function renderCalendar(range, entries) {
       off.append(Object.assign(document.createElement("span"), { className: "diary-day-off-name", textContent: `${excuseIcons[excuse.reason] ?? excuseIcons.other} ${excuseText(excuse)}` }));
       cell.append(off);
     }
+    // A day ridden easier on purpose (illness, fatigue), as said in the Training tab: the same card under the rides.
+    if (ridden.length && excused[day]) {
+      const eased = Object.assign(document.createElement("div"), { className: "diary-day-off is-eased" });
+      calendarTip(eased, { when: dayFormat(day, { weekday: "long", day: "numeric", month: "numeric" }), total: t("diaryDayEased", { reason: excuseText(excused[day]).toLowerCase() }), parts: [] });
+      eased.append(Object.assign(document.createElement("span"), { className: "diary-day-off-name", textContent: `${excuseIcons[excused[day].reason] ?? excuseIcons.other} ${excuseText(excused[day])}` }));
+      cell.append(eased);
+    }
     // This week's days ahead: the planned workout, faint, a click to take the day off instead.
     if (!ridden.length && !excuse) {
       for (const item of (view.planned ?? []).filter((item) => item.day === day)) {
