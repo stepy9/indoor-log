@@ -14,7 +14,7 @@ import { bodyHistory, goalOn, addFtpRecord, currentFtp, dismiss, dismissed, open
 import { addDays, dayKey, weekNumber } from "../diary.js";
 import { anyTraining, hasTraining, keepPlan, planLog } from "./score.js";
 import { excuses, swaps } from "./excuse.js";
-import { defaultKinomapWorkouts, comeback, pickWorkouts, recentlyUnwell, withAddedWorkouts } from "../training.js";
+import { defaultKinomapWorkouts, comeback, healthReasons, pickWorkouts, recentlyUnwell, withAddedWorkouts } from "../training.js";
 import { regularity } from "../regularity.js";
 import { goalFor, yearProgress } from "../year-goal.js";
 import { busiestBand, strokeBands, strokeDistance } from "../technique.js";
@@ -490,7 +490,8 @@ function renderSummary(history) {
   const box = byId("fitnessSummary");
   box.hidden = !history.length;
   if (box.hidden) return;
-  const summary = formSummary(history);
+  const today = todayKey(zone);
+  const summary = formSummary(history, healthReasons.has(excuses()[today]?.reason) ? "ill" : comeback(excuses(), today) ? "comeback" : null);
   if (summary.few) {
     box.textContent = t("summaryFew");
     return;

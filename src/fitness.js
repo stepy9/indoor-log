@@ -340,7 +340,9 @@ export function freshInDays(history, level = 15) {
 // The load chart in words: how fitness moved over the last week and four weeks, how fatigue sits against it,
 // and what to do next. history: loadHistory's days, today last. Keys and numbers only, the wording is the UI's.
 // { few: true } with under three weeks of history, too short for fitness to mean much.
-export function formSummary(history) {
+// health: "ill" (today excused for illness or injury) or "comeback" (the days back after it): fitness falls then for
+// a reason and the advice is to rest, or to keep to the way back, never to add load.
+export function formSummary(history, health = null) {
   if (history.length < 21) return { few: true };
   const last = history.at(-1);
   const weekAgo = history.at(-8);
@@ -350,7 +352,7 @@ export function formSummary(history) {
   const state = formState(last.form);
   // Overreaching for most of the last two weeks is worse than a single hard day.
   const longTired = history.slice(-14).filter((day) => day.form < -30).length >= 7;
-  const advice = longTired || state === "overreaching" ? "ease" : trend === "fast" ? "hold" : state === "fresh" || trend === "flat" || trend === "falling" ? "add" : "keep";
+  const advice = health === "ill" ? "ill" : longTired || state === "overreaching" ? "ease" : health === "comeback" ? "comeback" : trend === "fast" ? "hold" : state === "fresh" || trend === "flat" || trend === "falling" ? "add" : "keep";
   return { trend, state, longTired, advice, fitness: last.fitness, fitnessBefore: monthAgo.fitness, ramp, fatigue: last.fatigue, form: last.form };
 }
 

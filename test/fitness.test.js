@@ -208,6 +208,12 @@ test("formSummary reads the trend, the balance and what to do next", () => {
   assert.equal(tired.advice, "ease");
   // Flat and fresh: room to add.
   assert.equal(formSummary(days(40, () => ({ fitness: 20, fatigue: 2, form: 18 }))).advice, "add");
+  // Ill or coming back: never add, rest or keep to the way back.
+  const falling = days(40, (index) => ({ fitness: 40 - index * 0.5, fatigue: 5, form: 20 }));
+  assert.equal(formSummary(falling).advice, "add");
+  assert.equal(formSummary(falling, "ill").advice, "ill");
+  assert.equal(formSummary(falling, "comeback").advice, "comeback");
+  assert.equal(formSummary(days(40, () => ({ fitness: 30, fatigue: 65, form: -35 })), "comeback").advice, "ease");
 });
 
 test("zone bounds above the limit fall back to the defaults", () => {
