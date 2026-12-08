@@ -606,7 +606,7 @@ export function routineBlock(day = todayKey(zone), { recovery = null } = {}) {
   const done = routineLog()[day] ?? [];
   if (recovery && !done.some((item) => item.style === "yin")) {
     const set = buildRoutine({ style: "yin", area: "all", minutes: recovery.minutes, day });
-    block.append(element("p", "field-note", t({ lowForm: "routineRecoveryLowForm", lowFeel: "routineRecoveryLowFeel" }[recovery.reason] ?? "routineRecoveryHardDay")));
+    block.append(element("p", "field-note", t({ lowForm: "routineRecoveryLowForm", lowFeel: "routineRecoveryLowFeel", ill: "routineRecoveryIll" }[recovery.reason] ?? "routineRecoveryHardDay")));
     const head = element("div", "warmup-head");
     head.append(button("outline-button warmup-button", t("routineRecovery", { what: setText(set) }), () => playSet(set, day)));
     block.append(head);

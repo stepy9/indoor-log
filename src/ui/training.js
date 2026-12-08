@@ -7,7 +7,7 @@ import { sessionRich, strengthBlock, strengthLog, stretchBlock, warmupBlock, war
 import { bestAverage, workoutKind } from "../analysis.js";
 import { addDays, dayKey, weekNumber } from "../diary.js";
 import { ftpOn, ftpSourceOn, loadHistory, recoveryNeed } from "../fitness.js";
-import { adherenceShare, dayStreak, fatigueByFeel, ftpFromTest, periodSummary, kinomapActivityLink, kinomapLink, kinomapVideoIdFrom, kinomapVideoLink, workoutFromName, routeSuggestions, workoutSuggestions, weekRecap, weekScore, lastMondays, longestMinutesByWeek, weekAdherence, zoneTwoTrend } from "../training.js";
+import { adherenceShare, dayStreak, fatigueByFeel, ftpFromTest, periodSummary, kinomapActivityLink, kinomapLink, kinomapVideoIdFrom, kinomapVideoLink, workoutFromName, routeSuggestions, workoutSuggestions, weekRecap, weekScore, lastMondays, longestMinutesByWeek, weekAdherence, zoneTwoTrend, comeback, healthReasons } from "../training.js";
 import { drawPlanCard, kindWeeks, longestWeeks, plannedGuide, plannedName, plannedShort, plannedSteps, plannedText, scoreBadge, weekDistance } from "./diary.js";
 import { lastFtpTyped, planNotes, trainingPlan } from "./fitness.js";
 import { anyTraining, hasTraining, planLog, planStart, scoreFor, zoneTwoWatts } from "./score.js";
@@ -480,11 +480,14 @@ function todayCard(result, scored, fatigue, entries, settings) {
   const rowed = result.sport === "rowing" ? scored.filter((entry) => entry.day === now).map((entry) => entry.entry).sort((a, b) => a.startMs - b.startMs).at(-1) : null;
   if (rowed) extra(t("trainingAfter"), stretchBlock(rowed, settings));
   if (fatigue) main.append(node("p", { class: "training-warning" }, t("trainingFatigue", { rpe: fatigue.rpe ?? "—", usual: fatigue.usualRpe ?? "—", minutes: result.plan.minimal?.minutes ?? 10 })));
-  // Strength work twice a week on an easy day (or one without a workout), for the muscles rowing leaves out.
-  const strength = strengthBlock(now, { type: item?.status === "planned" && !excused[now] ? item.type : null, taper: result.plan.taper ?? null });
+  // Strength work twice a week on an easy day (or one without a workout), for the muscles rowing leaves out; none
+  // while ill or injured, nor in the first half of the way back after it.
+  const back = comeback(excused, now);
+  const unwellToday = healthReasons.has(excused[now]?.reason);
+  const strength = unwellToday || (back && back.day <= back.days / 2) ? null : strengthBlock(now, { type: item?.status === "planned" && !excused[now] ? item.type : null, taper: result.plan.taper ?? null });
   if (strength) extra(t("exercisesStrength"), strength);
   // A set on the mat any day: mobility, flexibility or yin, and what of it was done today.
-  extra(t("routineTitle"), routineBlock(now, { recovery: recoveryNeed(loadHistory(entries, settings, zone, now), now, feelLog()[now] || null) }));
+  extra(t("routineTitle"), routineBlock(now, { recovery: excused[now]?.reason === "illness" ? { reason: "ill", minutes: 10 } : unwellToday ? null : recoveryNeed(loadHistory(entries, settings, zone, now), now, feelLog()[now] || null) }));
   if (result.plan.minimal && showing && !done && !showing.type.startsWith("ftpTest")) {
     const minimal = result.plan.kinomap?.minimal;
     extra(t("trainingLeast"), node("p", { class: "field-note" }, t("planMinimalShort", { minutes: result.plan.minimal.minutes }) + (minimal ? ` ${t("planKinomap", { name: minimal })}.` : "")));
