@@ -113,10 +113,17 @@ export function setupTips() {
   addEventListener("scroll", hide, true);
 }
 
+// The ⓘ drawn as an SVG, ring included and coloured by currentColor: an italic "i" leans right and looks off-centre.
+const INFO_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7.1" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="8" cy="4.8" r="1.05" fill="currentColor"/><path d="M8 7.3v4.4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>';
+function infoIcon() {
+  return document.createRange().createContextualFragment(INFO_ICON).firstElementChild;
+}
+
 // An ⓘ whose tooltip, opened by hover or a tap, lays out text as renderInfo does; set() changes the text later,
 // an empty text hiding the ⓘ.
 export function infoHint(text = "", tones = []) {
-  const hint = Object.assign(document.createElement("span"), { className: "tile-info", tabIndex: 0, textContent: "i" });
+  const hint = Object.assign(document.createElement("span"), { className: "tile-info", tabIndex: 0 });
+  hint.append(infoIcon());
   hint.setAttribute("role", "button");
   const box = Object.assign(document.createElement("span"), { className: "tile-info-text" });
   box.setAttribute("role", "tooltip");
@@ -181,7 +188,8 @@ export function setupInfoNotes() {
     const box = note.closest(".panel:has(.info-title), .card, dialog");
     const title = box?.querySelector(".info-title, .field-label, h2");
     if (!title) continue;
-    const button = Object.assign(document.createElement("button"), { type: "button", className: "info-button", textContent: "i" });
+    const button = Object.assign(document.createElement("button"), { type: "button", className: "info-button" });
+    button.append(infoIcon());
     button.dataset.i18nAria = "infoOpen";
     button.setAttribute("aria-label", t("infoOpen"));
     button.addEventListener("click", () => {
