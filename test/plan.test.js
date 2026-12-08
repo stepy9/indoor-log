@@ -509,3 +509,15 @@ test("planSpan finds the period in force, or says the plan runs on or has ended"
   assert.deepEqual(planPeriods({ start: "2026-12-07" }), [{ name: "", start: "2026-12-07", end: null }]);
   assert.equal(planSpan({}, "2026-11-30").state, "auto");
 });
+
+test("nextStep back after illness: the day's share of the weeks before it, easy and without the longer ride", () => {
+  const before = weeks(4); // 8 km a week
+  const back = { from: "2026-11-02", to: "2026-11-08", ill: 7, day: 1, days: 7, share: 0.5 };
+  const plan = nextStep({ workouts: before, today: "2026-11-09", comeback: back });
+  assert.ok(plan.holds.includes("comeback"));
+  assert.equal(plan.weekKm, 4);
+  assert.equal(plan.usual.km, 1);
+  assert.equal(plan.long.fromKm, plan.usual.km);
+  assert.equal(plan.intervals.max, 0);
+  assert.equal(nextStep({ workouts: before, today: "2026-11-09", comeback: { ...back, share: 0.93 } }).weekKm, 7.4);
+});

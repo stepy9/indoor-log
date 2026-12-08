@@ -14,7 +14,7 @@ import { bodyHistory, goalOn, addFtpRecord, currentFtp, dismiss, dismissed, open
 import { addDays, dayKey, weekNumber } from "../diary.js";
 import { anyTraining, hasTraining, keepPlan, planLog } from "./score.js";
 import { excuses, swaps } from "./excuse.js";
-import { defaultKinomapWorkouts, pickWorkouts, recentlyUnwell, withAddedWorkouts } from "../training.js";
+import { defaultKinomapWorkouts, comeback, pickWorkouts, recentlyUnwell, withAddedWorkouts } from "../training.js";
 import { regularity } from "../regularity.js";
 import { goalFor, yearProgress } from "../year-goal.js";
 import { busiestBand, strokeBands, strokeDistance } from "../technique.js";
@@ -197,7 +197,7 @@ export function trainingPlan(entries, chosen = "all") {
   // from its start.
   const span = planSpan(settings.sports[sport]?.plan ?? {}, todayKey(zone));
   if (span.state === "ended") return null;
-  const plan = last ? nextStep({ workouts, form: last.fitness - last.fatigue, ramp: last.fitness - (history.at(-8)?.fitness ?? last.fitness), ftp: currentFtp(settings, sport), today: todayKey(zone), focus, prefs: { ...planPrefs(settings, sport), start: span.period?.start ?? null }, lastFtpTest: lastFtpTyped(settings, sport), unwell: recentlyUnwell(excuses(), todayKey(zone)), hrvLow: hrvOn(hrvDays(bodyHistory().hrv), todayKey(zone))?.status === "low", shortSleep: (sleepOn(bodyHistory().sleep, todayKey(zone)) ?? Infinity) < shortSleepHours, illnessSigns: Boolean(illnessSigns(bodyHistory(), todayKey(zone))), goal: settings.sports[sport]?.goal?.day ?? null }) : null;
+  const plan = last ? nextStep({ workouts, form: last.fitness - last.fatigue, ramp: last.fitness - (history.at(-8)?.fitness ?? last.fitness), ftp: currentFtp(settings, sport), today: todayKey(zone), focus, prefs: { ...planPrefs(settings, sport), start: span.period?.start ?? null }, lastFtpTest: lastFtpTyped(settings, sport), unwell: recentlyUnwell(excuses(), todayKey(zone)), hrvLow: hrvOn(hrvDays(bodyHistory().hrv), todayKey(zone))?.status === "low", shortSleep: (sleepOn(bodyHistory().sleep, todayKey(zone)) ?? Infinity) < shortSleepHours, illnessSigns: Boolean(illnessSigns(bodyHistory(), todayKey(zone))), comeback: comeback(excuses(), todayKey(zone)), goal: settings.sports[sport]?.goal?.day ?? null }) : null;
   if (!plan) return null;
   // The goal's name, for the day it is planned on.
   plan.goalName = plan.goal ? settings.sports[sport]?.goal?.name || null : null;
@@ -279,7 +279,7 @@ export function renderNextStep(card, entries, sport = "all") {
   if (plan.minimal) rows.push(line(t("nextMinimal"), t("nextMinimalText", { minutes: plan.minimal.minutes })));
   if (!plan.ftpTest?.due) rows.push(plan.intervals.due
     ? line(t("nextIntervals"), t(`nextIntervalsKind_${plan.intervals.kind}`) + t("nextIntervalsText", { repeats: plan.intervals.repeats, minutes: plan.intervals.minutes, rest: plan.intervals.rest }) + watts(plan.intervals.watts) + planLevelText(plan.levels?.intervals))
-    : line(t("nextIntervals"), t(["tired", "hrvLow", "shortSleep", "illnessSigns"].some((hold) => plan.holds.includes(hold)) ? "nextIntervalsRest" : "nextIntervalsDone", { done: plan.intervals.done }), "is-done"));
+    : line(t("nextIntervals"), t(["tired", "hrvLow", "shortSleep", "illnessSigns", "comeback"].some((hold) => plan.holds.includes(hold)) ? "nextIntervalsRest" : "nextIntervalsDone", { done: plan.intervals.done }), "is-done"));
   const head = node("div", { class: "panel-title-row" });
   head.append(node("span", { class: "field-label" }, `${t("nextTitle")} · ${sportLabel(sport)}`));
   card.replaceChildren(head, ...rows, ...planNotes(plan), infoHint(t("nextNote")));
@@ -290,7 +290,7 @@ export function planNotes(plan) {
   return [
     ...(plan.lighter ? [t("nextLighter")] : []),
     ...(plan.taper ? [t(`nextTaper_${plan.taper}`, { day: dayText(plan.goal, { weekday: "short", day: "numeric", month: "numeric" }) })] : []),
-    ...plan.holds.map((hold) => t(`nextHold_${hold}`)),
+    ...plan.holds.map((hold) => t(`nextHold_${hold}`, hold === "comeback" ? { day: plan.comeback.day, days: plan.comeback.days, ill: plan.comeback.ill, share: Math.round(plan.comeback.share * 100) } : undefined)),
     ...(plan.tooHard ? [t("nextTooHard")] : []),
     ...(plan.trimmed?.long || plan.trimmed?.intervals ? [t("nextTrimmed", {
       km: plan.weekKm,

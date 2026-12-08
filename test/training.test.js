@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { routeVideo } from "../src/kinomap-videos.js";
-import { weekRecap, periodSummary, kinomapIdFrom, kinomapVideoIdFrom, kinomapVideoLink, withAddedWorkouts, adherenceShare, dayStreak, defaultKinomapWorkouts, ftpFromTest, workoutFromName, fatigueByFeel, pickWorkouts, recentlyUnwell, routeSuggestions, setExcuse, workoutSuggestions, effortsInName, weekScore, lastMondays, logPlan, longestMinutesByWeek, plannedDay, scoreWorkout, timeInRange, testPart, planForName, defaultKinomapPlans, segmentsFromSteps, stepsFromSegments, stepsFromCreator, weekAdherence, zoneTwoTrend } from "../src/training.js";
+import { comeback, weekRecap, periodSummary, kinomapIdFrom, kinomapVideoIdFrom, kinomapVideoLink, withAddedWorkouts, adherenceShare, dayStreak, defaultKinomapWorkouts, ftpFromTest, workoutFromName, fatigueByFeel, pickWorkouts, recentlyUnwell, routeSuggestions, setExcuse, workoutSuggestions, effortsInName, weekScore, lastMondays, logPlan, longestMinutesByWeek, plannedDay, scoreWorkout, timeInRange, testPart, planForName, defaultKinomapPlans, segmentsFromSteps, stepsFromSegments, stepsFromCreator, weekAdherence, zoneTwoTrend } from "../src/training.js";
 
 const plan = {
   usual: { minutes: 13 },
@@ -370,4 +370,18 @@ test("a day eased (illness, a poor feel) counts riding under zone 2 whole and te
   assert.equal(eased.parts.find((part) => part.key === "zone").share, 1);
   assert.deepEqual(eased.eased, { reason: "illness" });
   assert.ok(eased.score > plain.score);
+});
+
+test("comeback lasts as long as the illness, a week at least, from half the volume up", () => {
+  const ill = setExcuse({}, "2026-12-06", "2026-12-14", { reason: "illness" });
+  assert.equal(comeback(ill, "2026-12-14"), null);
+  assert.deepEqual(comeback(ill, "2026-12-15"), { from: "2026-12-06", to: "2026-12-14", ill: 9, day: 1, days: 9, share: 0.5 });
+  assert.equal(comeback(ill, "2026-12-23").share, 0.94);
+  assert.equal(comeback(ill, "2026-12-24"), null);
+  const short = setExcuse({}, "2026-12-06", null, { reason: "injury" });
+  assert.equal(comeback(short, "2026-12-13").days, 7);
+  assert.equal(comeback(short, "2026-12-14"), null);
+  // A day or two between the excuses is the same spell; other reasons are none.
+  assert.equal(comeback({ ...short, "2026-12-08": { reason: "illness" } }, "2026-12-09").ill, 3);
+  assert.equal(comeback(setExcuse({}, "2026-12-06", null, { reason: "work" }), "2026-12-07"), null);
 });

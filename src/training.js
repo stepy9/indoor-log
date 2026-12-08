@@ -31,6 +31,25 @@ export function recentlyUnwell(excuses, today) {
   return Object.entries(excuses ?? {}).some(([day, excuse]) => day < today && day >= addDays(today, -7) && healthReasons.has(excuse.reason));
 }
 
+// The way back after illness or injury: the last spell of health excuses before today (days up to two apart count
+// as one spell), then as many days back as it lasted, a week at least. Each day back allows a share of the usual
+// volume, from half on the first day to nearly all of it on the last. null outside them, with today itself excused,
+// or with the spell over eight weeks gone. { from, to, ill, day, days, share }.
+export const comebackMin = 7;
+export function comeback(excuses, today) {
+  if (healthReasons.has(excuses?.[today]?.reason)) return null;
+  const health = Object.entries(excuses ?? {}).filter(([day, excuse]) => day < today && day >= addDays(today, -56) && healthReasons.has(excuse.reason)).map(([day]) => day).sort();
+  if (!health.length) return null;
+  const to = health.at(-1);
+  let from = to;
+  for (let index = health.length - 2; index >= 0 && health[index] >= addDays(from, -2); index -= 1) from = health[index];
+  const ill = Math.round((noon(to) - noon(from)) / dayMs) + 1;
+  const days = Math.max(comebackMin, ill);
+  const day = Math.round((noon(today) - noon(to)) / dayMs);
+  if (day > days) return null;
+  return { from, to, ill, day, days, share: Math.round((0.5 + (0.5 * (day - 1)) / days) * 100) / 100 };
+}
+
 // The plan's days kept this long, in days.
 export const logDays = 26 * 7;
 

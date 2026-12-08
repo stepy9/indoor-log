@@ -92,7 +92,7 @@ export function planStartDay(workouts, today, start = null) {
   return first;
 }
 
-export function nextStep({ workouts, form = 0, ramp = 0, ftp = null, today, focus = null, prefs = {}, lastFtpTest = null, unwell = false, hrvLow = false, shortSleep = false, illnessSigns = false, goal = null }) {
+export function nextStep({ workouts, form = 0, ramp = 0, ftp = null, today, focus = null, prefs = {}, lastFtpTest = null, unwell = false, hrvLow = false, shortSleep = false, illnessSigns = false, goal = null, comeback = null }) {
   const steady = workouts.filter((workout) => workout.kind === "steady" && workout.km > 0);
   const since = (days) => addDays(today, -days);
   const recentSteady = steady.filter((workout) => workout.day > since(14));
@@ -137,7 +137,8 @@ export function nextStep({ workouts, form = 0, ramp = 0, ftp = null, today, focu
   // What holds the build back, most telling first.
   const drifts = recentSteady.map((workout) => workout.decoupling).filter(Number.isFinite).slice(-3);
   const holds = [];
-  if (unwell) holds.push("unwell");
+  if (comeback) holds.push("comeback");
+  else if (unwell) holds.push("unwell");
   if (illnessSigns) holds.push("illnessSigns");
   if (hrvLow) holds.push("hrvLow");
   if (shortSleep) holds.push("shortSleep");
@@ -150,7 +151,9 @@ export function nextStep({ workouts, form = 0, ramp = 0, ftp = null, today, focu
   // The usual workout: the time set, else the median of late.
   const kmFor = (minutes) => minutes * 60 * speed;
   const usualFrom = prefs.usualMinutes > 0 ? kmFor(prefs.usualMinutes) : usualKm;
-  const usual = { km: Math.round(usualFrom * 10) / 10, minutes: Math.round(usualFrom / speed / 60) };
+  // Back after illness: the day's share of it, never under the least ride.
+  const usualKm0 = comeback ? usualFrom * comeback.share : usualFrom;
+  const usual = { km: Math.round(usualKm0 * 10) / 10, minutes: Math.round(usualKm0 / speed / 60) };
   // The longer workout: 10 % over the longest of late, or the step set over it, up to the target set; held when
   // something says so, the usual one in a lighter week (a step back with a step set). A target above the longest of
   // late and no step: still 10 % a week towards it, never there in one go. Unwell: only the usual, short and easy.
@@ -160,8 +163,8 @@ export function nextStep({ workouts, form = 0, ramp = 0, ftp = null, today, focu
   const before = base.filter((workout) => workout.day < thisMonday);
   const longest = Math.max(before.length ? Math.max(...before.map((workout) => workout.km)) : longestKm, usualFrom);
   const grown = step != null ? longest + step : longest * 1.1;
-  const sick = unwell || illnessSigns;
-  const longKm = taper === "final" || sick ? usualFrom : lighter ? (step != null ? Math.max(usualFrom, longest - step) : usualFrom) : holds.length || taper ? longest : grown;
+  const sick = unwell || illnessSigns || Boolean(comeback);
+  const longKm = taper === "final" || sick ? usualKm0 : lighter ? (step != null ? Math.max(usualFrom, longest - step) : usualFrom) : holds.length || taper ? longest : grown;
   const longFrom = tenthUp(Math.min(longKm, Math.max(target, usualFrom)));
   const long = { fromKm: longFrom, toKm: tenthUp(longFrom * 1.08), minutes: Math.round(longFrom / speed / 60), count: taper === "final" || sick ? 1 : prefs.longPerWeek > 0 ? prefs.longPerWeek : 1 };
   // The week's distance: at most 10 % over the last full week, 20 % under it in a lighter week; with a weekly
@@ -173,7 +176,12 @@ export function nextStep({ workouts, form = 0, ramp = 0, ftp = null, today, focu
   const taperFrom = goalKm && lastWeekKm > 0 ? Math.min(lastWeekKm, goalKm) : goalKm ?? lastWeekKm;
   const weekTo = taper ? taperFrom * (1 - taperCut[taper]) : weekFrom;
   // Unwell: back to about the volume before the last build, 60 % of the last full week at most.
-  const weekCapped = sick && lastWeekKm > 0 ? Math.min(weekTo, lastWeekKm * 0.6) : weekTo;
+  // Back after illness: the day's share of the weeks before it fell ill (the two full weeks before), as the weeks
+  // of the illness itself say nothing of what the body was used to.
+  const beforeMonday = comeback ? mondayOf(comeback.from) : null;
+  const beforeKm = comeback ? (kmOf(inWeek(addDays(beforeMonday, -7))) + kmOf(inWeek(addDays(beforeMonday, -14)))) / 2 : 0;
+  const weekCapped = comeback ? (beforeKm || lastWeekKm) * comeback.share
+    : sick && lastWeekKm > 0 ? Math.min(weekTo, lastWeekKm * 0.6) : weekTo;
   const weekKm = weekCapped > 0 ? Math.round(weekCapped * 10) / 10 : null;
 
   // Intervals: one or two a week, of the kind set (two minutes by default); a repeat more every two done in the last
@@ -272,6 +280,7 @@ export function nextStep({ workouts, form = 0, ramp = 0, ftp = null, today, focu
     taper,
     goal: goalDay,
     holds,
+    comeback,
     trimmed,
     tooHard,
     focus,
