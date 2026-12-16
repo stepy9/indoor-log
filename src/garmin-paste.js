@@ -4,13 +4,29 @@ import { addDays } from "./diary.js";
 // another, with anything between them (an empty answer is a day without data). Read for the same values as the
 // CSV files: { hrv, sleep, restHeartRate }, each { "YYYY-MM-DD": value }.
 
-// The whole JSON objects in a text, braces inside strings not counted; what does not parse is left out.
+// A file may come as rich text, its own braces bare and those of the content escaped, or in UTF-16, read here
+// with a zero after each letter.
+function plainText(text) {
+  const plain = text.replace(/\0/g, "");
+  if (!/^\s*\{\\rtf/.test(plain)) return plain;
+  return plain.replace(/\\([{}\\])|\\\r?\n|[{}]/g, (match, escaped) => escaped ?? "");
+}
+
+// The whole JSON objects in a text, braces inside strings not counted. What does not parse or never ends is
+// left out, looking on right after its opening brace.
 function jsonObjects(text) {
   const objects = [];
   let depth = 0;
   let from = 0;
   let quoted = false;
-  for (let index = 0; index < text.length; index++) {
+  for (let index = 0; index <= text.length; index++) {
+    if (index === text.length) {
+      if (!depth) break;
+      index = from;
+      depth = 0;
+      quoted = false;
+      continue;
+    }
     const char = text[index];
     if (quoted) {
       if (char === "\\") index++;
@@ -24,7 +40,9 @@ function jsonObjects(text) {
       if (depth) continue;
       try {
         objects.push(JSON.parse(text.slice(from, index + 1)));
-      } catch { /* not an answer of Garmin's */ }
+      } catch {
+        index = from;
+      }
     }
   }
   return objects;
@@ -36,7 +54,7 @@ export function parseGarminPaste(text, today) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day ?? "") || day > today || day < addDays(today, -3660)) return;
     if (Number.isFinite(value) && value > 0) result[key][day] = value;
   };
-  for (const item of jsonObjects(String(text ?? ""))) {
+  for (const item of jsonObjects(plainText(String(text ?? "")))) {
     put("hrv", item.hrvSummary?.calendarDate, item.hrvSummary?.lastNightAvg);
     put("sleep", item.calendarDate, Math.round(item.sleepTimeSeconds / 36) / 100);
     put("restHeartRate", item.calendarDate, item.restingHeartRate);

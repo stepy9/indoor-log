@@ -682,15 +682,19 @@ function importedText(counts) {
 }
 
 // What the iOS shortcut left in Dropbox: read says there was something of Garmin's, wrote that a day was filled.
+// Either way a note says how it went; for a file not understood it shows how that starts.
 function takeGarminFile(text) {
   const found = parseGarminPaste(text, todayKey(zone));
   const missing = missingDays(found, savedHistory());
   const counts = daysFound(missing);
   if (counts.length) {
     importBodyValues(missing);
-    showToast(importedText(counts));
+    showToast(`Garmin: ${importedText(counts)}`, 6);
   }
-  return { read: daysFound(found).length > 0, wrote: counts.length > 0 };
+  const read = daysFound(found).length > 0;
+  if (read && !counts.length) showToast(t("garminPasteNothingNew"), 6);
+  if (!read) showToast(t("garminFileUnread", { start: text.trim().slice(0, 30) || "–" }), 12, "!");
+  return { read, wrote: counts.length > 0 };
 }
 
 // What the last import read, shown until the dialog is opened again.

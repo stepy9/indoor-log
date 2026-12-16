@@ -340,22 +340,27 @@ export function backupFit(bytes, filename) {
 // choose it (the app's own files are JSON and FIT, so those are passed over): handed over to the settings, which fill the days without a value, then deleted. Read after the sync, so a value entered on
 // another device is already here and stays. A file with nothing of Garmin's in it is left where it is.
 let takeGarmin = null;
+// The files not understood, by their version: each is reported once, not at every sync.
+const unreadGarmin = new Set();
 export function setGarminImport(take) {
   takeGarmin = take;
 }
 async function importGarminFiles() {
   const { entries } = await api("files/list_folder", { path: "" });
   let filled = false;
-  for (const file of entries.filter((item) => item[".tag"] === "file" && !/\.(json|fit)$/i.test(item.name) && item.size < 5_000_000)) {
+  let failed = null;
+  for (const file of entries.filter((item) => item[".tag"] === "file" && !/\.(json|fit)$/i.test(item.name) && item.size < 5_000_000 && !unreadGarmin.has(item.rev))) {
     const text = await downloadText(file.path_lower);
     // Edits begun in the settings meanwhile: the file waits for the next sync.
     if (text == null || holdSync()) continue;
     const { read, wrote } = takeGarmin(text);
     filled ||= wrote;
     // Only the version read is deleted: one saved meanwhile stays for the next sync.
-    if (read) await api("files/delete_v2", { path: file.path_lower, parent_rev: file.rev }).catch(() => {});
+    if (read) await api("files/delete_v2", { path: file.path_lower, parent_rev: file.rev }).catch((error) => (failed = error));
+    else unreadGarmin.add(file.rev);
   }
   if (filled) window.dispatchEvent(new Event("library-synced"));
+  if (failed) throw failed;
 }
 
 // One sync: read the file, merge, write here what came from there and there what is new here.

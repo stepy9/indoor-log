@@ -2,12 +2,12 @@
 // note replaces the one showing.
 let current = null;
 
-export function showToast(text, seconds = 3.5) {
+export function showToast(text, seconds = 3.5, mark = "✓") {
   current?.remove();
   const toast = document.createElement("div");
   toast.className = "update-toast saved-toast";
   toast.setAttribute("role", "status");
-  toast.textContent = `✓ ${text}`;
+  toast.textContent = `${mark} ${text}`;
   document.body.append(toast);
   // In the top layer, so it shows over an open dialog (the activity detail, the exercises) too.
   if (toast.showPopover) {
