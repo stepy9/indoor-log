@@ -27,6 +27,7 @@ import { editWorkoutOnShow, workoutList } from "./workouts.js";
 import { withTip } from "./info.js";
 import { bodyStatus } from "../reminders.js";
 import { parseGarminCsv } from "../garmin-csv.js";
+import { missingDays, parseGarminPaste } from "../garmin-paste.js";
 
 // The Settings dialog: general values, then one section per sport with its trainers, thresholds and zones.
 // Everything is saved as it is typed and lives with the other remembered settings, so a backup carries it.
@@ -671,7 +672,8 @@ export function importBodyValues(found) {
 // What the last import read, shown until the dialog is opened again.
 let garminMessage = "";
 
-// Importing Garmin Connect's CSV exports: the HRV status, the sleep, the resting heart rate.
+// Importing Garmin Connect's CSV exports (the HRV status, the sleep, the resting heart rate), or what the iOS
+// shortcut copied from Garmin, which only fills the days without a value.
 function garminBlock() {
   const block = node("div", { class: "settings-block" });
   const pick = node("input", { type: "file", accept: ".csv,text/csv", multiple: "", class: "visually-hidden" });
@@ -687,10 +689,27 @@ function garminBlock() {
       for (const key of Object.keys(found)) Object.assign(found[key], read[key]);
     }
     pick.value = "";
+    take(found, t("garminImportNone"));
+  });
+  const paste = node("button", { type: "button", class: "outline-button" }, t("garminPaste"));
+  paste.addEventListener("click", async () => {
+    let text;
+    try {
+      text = await navigator.clipboard.readText();
+    } catch {
+      say(t("garminPasteDenied"));
+      return;
+    }
+    const found = parseGarminPaste(text, todayKey(zone));
+    const any = Object.values(found).some((days) => Object.keys(days).length);
+    take(missingDays(found, savedHistory()), t(any ? "garminPasteNothingNew" : "garminPasteNone"));
+  });
+  const say = (text) => Object.assign(message, { textContent: text, hidden: false });
+  // Writes the values found and says what they were; without any it says why (none).
+  function take(found, none) {
     const counts = Object.entries(found).filter(([, days]) => Object.keys(days).length);
-    message.hidden = false;
     if (!counts.length) {
-      message.textContent = t("garminImportNone");
+      say(none);
       return;
     }
     // As a restore: what was imported is where Cancel goes back to, as it came from a file.
@@ -703,8 +722,10 @@ function garminBlock() {
     });
     state.before = snapshot();
     changed();
-  });
-  block.append(node("span", { class: "settings-label" }, t("garminImportTitle")), node("p", { class: "field-note" }, t("garminImportNote")), load, pick, message);
+  }
+  const actions = node("div", { class: "settings-cloud-actions" });
+  actions.append(load, paste, pick);
+  block.append(node("span", { class: "settings-label" }, t("garminImportTitle")), node("p", { class: "field-note" }, t("garminImportNote")), node("p", { class: "field-note" }, t("garminPasteNote")), actions, message);
   return block;
 }
 

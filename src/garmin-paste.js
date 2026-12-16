@@ -1,0 +1,53 @@
+import { addDays } from "./diary.js";
+
+// The answers of Garmin's Personal API as an iOS shortcut leaves them in the clipboard: JSON objects one after
+// another, with anything between them (an empty answer is a day without data). Read for the same values as the
+// CSV files: { hrv, sleep, restHeartRate }, each { "YYYY-MM-DD": value }.
+
+// The whole JSON objects in a text, braces inside strings not counted; what does not parse is left out.
+function jsonObjects(text) {
+  const objects = [];
+  let depth = 0;
+  let from = 0;
+  let quoted = false;
+  for (let index = 0; index < text.length; index++) {
+    const char = text[index];
+    if (quoted) {
+      if (char === "\\") index++;
+      else if (char === "\"") quoted = false;
+    } else if (char === "\"") quoted = depth > 0;
+    else if (char === "{") {
+      if (!depth) from = index;
+      depth++;
+    } else if (char === "}" && depth) {
+      depth--;
+      if (depth) continue;
+      try {
+        objects.push(JSON.parse(text.slice(from, index + 1)));
+      } catch { /* not an answer of Garmin's */ }
+    }
+  }
+  return objects;
+}
+
+export function parseGarminPaste(text, today) {
+  const result = { hrv: {}, sleep: {}, restHeartRate: {} };
+  const put = (key, day, value) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day ?? "") || day > today || day < addDays(today, -3660)) return;
+    if (Number.isFinite(value) && value > 0) result[key][day] = value;
+  };
+  for (const item of jsonObjects(String(text ?? ""))) {
+    put("hrv", item.hrvSummary?.calendarDate, item.hrvSummary?.lastNightAvg);
+    put("sleep", item.calendarDate, Math.round(item.sleepTimeSeconds / 36) / 100);
+    put("restHeartRate", item.calendarDate, item.restingHeartRate);
+  }
+  return result;
+}
+
+// Only the days a history has no value for: what was entered by hand or from a file stays.
+export function missingDays(found, history) {
+  return Object.fromEntries(Object.entries(found).map(([key, days]) => {
+    const taken = new Set((history?.[key] ?? []).filter((record) => !record.deleted && record.value != null).map((record) => record.from));
+    return [key, Object.fromEntries(Object.entries(days).filter(([day]) => !taken.has(day)))];
+  }));
+}
