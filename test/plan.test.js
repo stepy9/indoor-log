@@ -512,7 +512,7 @@ test("planSpan finds the period in force, or says the plan runs on or has ended"
 
 test("nextStep back after illness: the day's share of the weeks before it, easy and without the longer ride", () => {
   const before = weeks(4); // 8 km a week
-  const back = { from: "2026-11-02", to: "2026-11-08", ill: 7, day: 1, days: 7, share: 0.5 };
+  const back = { from: "2026-11-02", to: "2026-11-08", idle: 7, day: 1, days: 4, easyDays: 7, share: 0.5, full: "2026-11-13", hard: "2026-11-16" };
   const plan = nextStep({ workouts: before, today: "2026-11-09", comeback: back });
   assert.ok(plan.holds.includes("comeback"));
   assert.equal(plan.weekKm, 4);
@@ -520,4 +520,12 @@ test("nextStep back after illness: the day's share of the weeks before it, easy 
   assert.equal(plan.long.fromKm, plan.usual.km);
   assert.equal(plan.intervals.max, 0);
   assert.equal(nextStep({ workouts: before, today: "2026-11-09", comeback: { ...back, share: 0.93 } }).weekKm, 7.4);
+  // The whole volume back, the intensity not yet; an FTP test due waits for it too.
+  const full = nextStep({ workouts: before, today: "2026-11-13", prefs: { ftpTestWeeks: 6 }, comeback: { ...back, day: 5, share: 1 } });
+  assert.equal(full.weekKm, 8);
+  assert.equal(full.usual.km, 2);
+  assert.equal(full.long.fromKm, full.usual.km);
+  assert.equal(full.intervals.max, 0);
+  assert.equal(full.ftpTest.due, false);
+  assert.deepEqual(full.outlook.slice(0, 2).map((week) => week.ftpTest), [false, true]);
 });

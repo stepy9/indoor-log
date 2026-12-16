@@ -131,7 +131,8 @@ export function nextStep({ workouts, form = 0, ramp = 0, ftp = null, today, focu
     every: prefs.ftpTestWeeks,
     last: lastTest,
     done: testsThisWeek,
-    due: !taper && (testsThisWeek === 1 || (testsThisWeek === 0 && (!lastTest || lastTest <= addDays(today, -7 * prefs.ftpTestWeeks)))),
+    // A test is an all-out effort: none on the way back after illness.
+    due: !taper && !comeback && (testsThisWeek === 1 || (testsThisWeek === 0 && (!lastTest || lastTest <= addDays(today, -7 * prefs.ftpTestWeeks)))),
   } : null;
 
   // What holds the build back, most telling first.
@@ -238,7 +239,9 @@ export function nextStep({ workouts, form = 0, ramp = 0, ftp = null, today, focu
   const minutesOf = (km) => Math.round(km / speed / 60);
   // A test the taper puts off comes the week after the goal's.
   const afterGoal = goalDay ? addDays(mondayOf(goalDay), 7) : null;
-  const testFrom = ftpTest && !ftpTest.due ? (lastTest ? mondayOf(addDays(lastTest, 7 * prefs.ftpTestWeeks)) : thisMonday) : thisMonday;
+  // One the way back after illness puts off comes once the intensity is back.
+  const testDue = ftpTest && !ftpTest.due ? (lastTest ? mondayOf(addDays(lastTest, 7 * prefs.ftpTestWeeks)) : thisMonday) : thisMonday;
+  const testFrom = comeback && testDue < mondayOf(comeback.hard) ? mondayOf(comeback.hard) : testDue;
   const firstTestWeek = ftpTest ? (afterGoal && testFrom < afterGoal && taperOf(testFrom, goalDay) ? afterGoal : testFrom) : null;
   const outlook = [];
   let grownKm = longFrom;

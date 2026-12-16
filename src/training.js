@@ -32,11 +32,15 @@ export function recentlyUnwell(excuses, today) {
 }
 
 // The way back after illness or injury: the last spell of health excuses before today (days up to two apart count
-// as one spell), then as many days back as it lasted, a week at least. Each day back allows a share of the usual
-// volume, from half on the first day to nearly all of it on the last. null outside them, with today itself excused,
-// or with the spell over eight weeks gone. { from, to, ill, day, days, share }.
-export const comebackMin = 7;
-export function comeback(excuses, today) {
+// as one spell). The volume comes back over half as many days as the spell had without a workout, three to fourteen,
+// from half of it on the first day up; the longer workout and the intensity wait a week at least, and never come
+// before the volume. ridden: the days with a workout. null once both are back, with today itself excused, or with
+// the spell over eight weeks gone. { from, to, idle, day, days, easyDays, share, full, hard }: full the first day
+// of the whole volume, hard the first one of the longer workout and the intervals.
+export const comebackMin = 3;
+export const comebackMax = 14;
+export const comebackEasyMin = 7;
+export function comeback(excuses, today, ridden = []) {
   if (healthReasons.has(excuses?.[today]?.reason)) return null;
   const health = Object.entries(excuses ?? {}).filter(([day, excuse]) => day < today && day >= addDays(today, -56) && healthReasons.has(excuse.reason)).map(([day]) => day).sort();
   if (!health.length) return null;
@@ -44,10 +48,13 @@ export function comeback(excuses, today) {
   let from = to;
   for (let index = health.length - 2; index >= 0 && health[index] >= addDays(from, -2); index -= 1) from = health[index];
   const ill = Math.round((noon(to) - noon(from)) / dayMs) + 1;
-  const days = Math.max(comebackMin, ill);
+  const idle = ill - new Set([...ridden].filter((day) => day >= from && day <= to)).size;
+  const days = Math.min(comebackMax, Math.max(comebackMin, Math.round(idle / 2)));
+  const easyDays = Math.max(comebackEasyMin, days);
   const day = Math.round((noon(today) - noon(to)) / dayMs);
-  if (day > days) return null;
-  return { from, to, ill, day, days, share: Math.round((0.5 + (0.5 * (day - 1)) / days) * 100) / 100 };
+  if (day > easyDays) return null;
+  const share = day > days ? 1 : Math.round((0.5 + (0.5 * (day - 1)) / days) * 100) / 100;
+  return { from, to, idle, day, days, easyDays, share, full: addDays(to, days + 1), hard: addDays(to, easyDays + 1) };
 }
 
 // The plan's days kept this long, in days.

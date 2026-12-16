@@ -372,16 +372,23 @@ test("a day eased (illness, a poor feel) counts riding under zone 2 whole and te
   assert.ok(eased.score > plain.score);
 });
 
-test("comeback lasts as long as the illness, a week at least, from half the volume up", () => {
-  const ill = setExcuse({}, "2026-12-06", "2026-12-14", { reason: "illness" });
-  assert.equal(comeback(ill, "2026-12-14"), null);
-  assert.deepEqual(comeback(ill, "2026-12-15"), { from: "2026-12-06", to: "2026-12-14", ill: 9, day: 1, days: 9, share: 0.5 });
-  assert.equal(comeback(ill, "2026-12-23").share, 0.94);
-  assert.equal(comeback(ill, "2026-12-24"), null);
+test("comeback: the volume over half the days without a workout, the intensity after a week at least", () => {
+  // Ill for 14 days, ridden on the first six: eight idle days.
+  const ill = setExcuse({}, "2026-11-30", "2026-12-13", { reason: "illness" });
+  const ridden = ["2026-11-29", "2026-11-30", "2026-12-01", "2026-12-02", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-14"];
+  assert.equal(comeback(ill, "2026-12-13", ridden), null);
+  assert.equal(comeback(ill, "2026-12-14", ridden).share, 0.5);
+  assert.deepEqual(comeback(ill, "2026-12-16", ridden), { from: "2026-11-30", to: "2026-12-13", idle: 8, day: 3, days: 4, easyDays: 7, share: 0.75, full: "2026-12-18", hard: "2026-12-21" });
+  assert.equal(comeback(ill, "2026-12-17", ridden).share, 0.88);
+  assert.equal(comeback(ill, "2026-12-18", ridden).share, 1);
+  assert.equal(comeback(ill, "2026-12-20", ridden).share, 1);
+  assert.equal(comeback(ill, "2026-12-21", ridden), null);
+  // A month without a workout: two weeks at most.
+  const month = comeback(setExcuse({}, "2026-11-01", "2026-11-30", { reason: "illness" }), "2026-12-01");
+  assert.deepEqual([month.idle, month.days, month.easyDays], [30, 14, 14]);
+  // A day's illness: three days; a gap of a day joins two spells.
   const short = setExcuse({}, "2026-12-06", null, { reason: "injury" });
-  assert.equal(comeback(short, "2026-12-13").days, 7);
-  assert.equal(comeback(short, "2026-12-14"), null);
-  // A day or two between the excuses is the same spell; other reasons are none.
-  assert.equal(comeback({ ...short, "2026-12-08": { reason: "illness" } }, "2026-12-09").ill, 3);
+  assert.equal(comeback(short, "2026-12-07").days, 3);
+  assert.equal(comeback({ ...short, "2026-12-08": { reason: "illness" } }, "2026-12-09").idle, 3);
   assert.equal(comeback(setExcuse({}, "2026-12-06", null, { reason: "work" }), "2026-12-07"), null);
 });

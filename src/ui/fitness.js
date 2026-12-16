@@ -197,7 +197,7 @@ export function trainingPlan(entries, chosen = "all") {
   // from its start.
   const span = planSpan(settings.sports[sport]?.plan ?? {}, todayKey(zone));
   if (span.state === "ended") return null;
-  const plan = last ? nextStep({ workouts, form: last.fitness - last.fatigue, ramp: last.fitness - (history.at(-8)?.fitness ?? last.fitness), ftp: currentFtp(settings, sport), today: todayKey(zone), focus, prefs: { ...planPrefs(settings, sport), start: span.period?.start ?? null }, lastFtpTest: lastFtpTyped(settings, sport), unwell: recentlyUnwell(excuses(), todayKey(zone)), hrvLow: hrvOn(hrvDays(bodyHistory().hrv), todayKey(zone))?.status === "low", shortSleep: (sleepOn(bodyHistory().sleep, todayKey(zone)) ?? Infinity) < shortSleepHours, illnessSigns: Boolean(illnessSigns(bodyHistory(), todayKey(zone))), comeback: comeback(excuses(), todayKey(zone)), goal: settings.sports[sport]?.goal?.day ?? null }) : null;
+  const plan = last ? nextStep({ workouts, form: last.fitness - last.fatigue, ramp: last.fitness - (history.at(-8)?.fitness ?? last.fitness), ftp: currentFtp(settings, sport), today: todayKey(zone), focus, prefs: { ...planPrefs(settings, sport), start: span.period?.start ?? null }, lastFtpTest: lastFtpTyped(settings, sport), unwell: recentlyUnwell(excuses(), todayKey(zone)), hrvLow: hrvOn(hrvDays(bodyHistory().hrv), todayKey(zone))?.status === "low", shortSleep: (sleepOn(bodyHistory().sleep, todayKey(zone)) ?? Infinity) < shortSleepHours, illnessSigns: Boolean(illnessSigns(bodyHistory(), todayKey(zone))), comeback: comeback(excuses(), todayKey(zone), entries.map((entry) => dayKey(entry.startMs, zone))), goal: settings.sports[sport]?.goal?.day ?? null }) : null;
   if (!plan) return null;
   // The goal's name, for the day it is planned on.
   plan.goalName = plan.goal ? settings.sports[sport]?.goal?.name || null : null;
@@ -285,12 +285,19 @@ export function renderNextStep(card, entries, sport = "all") {
   card.replaceChildren(head, ...rows, ...planNotes(plan), infoHint(t("nextNote")));
 }
 
+const shortDay = (day) => dayText(day, { day: "numeric", month: "numeric" });
+
+// How much of the volume is back after illness today, and from when all of it.
+function comebackVolume({ day, days, idle, share, full }) {
+  return share < 1 ? t("comebackPart", { day, days, idle, share: Math.round(share * 100), full: shortDay(full) }) : t("comebackFull");
+}
+
 // Why the plan holds back, or that this is a lighter week, as notes to show beside it.
 export function planNotes(plan) {
   return [
     ...(plan.lighter ? [t("nextLighter")] : []),
     ...(plan.taper ? [t(`nextTaper_${plan.taper}`, { day: dayText(plan.goal, { weekday: "short", day: "numeric", month: "numeric" }) })] : []),
-    ...plan.holds.map((hold) => t(`nextHold_${hold}`, hold === "comeback" ? { day: plan.comeback.day, days: plan.comeback.days, ill: plan.comeback.ill, share: Math.round(plan.comeback.share * 100) } : undefined)),
+    ...plan.holds.map((hold) => t(`nextHold_${hold}`, hold === "comeback" ? { volume: comebackVolume(plan.comeback), hard: shortDay(plan.comeback.hard) } : undefined)),
     ...(plan.tooHard ? [t("nextTooHard")] : []),
     ...(plan.trimmed?.long || plan.trimmed?.intervals ? [t("nextTrimmed", {
       km: plan.weekKm,
@@ -491,7 +498,7 @@ function renderSummary(history) {
   box.hidden = !history.length;
   if (box.hidden) return;
   const today = todayKey(zone);
-  const summary = formSummary(history, healthReasons.has(excuses()[today]?.reason) ? "ill" : comeback(excuses(), today) ? "comeback" : null);
+  const summary = formSummary(history, healthReasons.has(excuses()[today]?.reason) ? "ill" : comeback(excuses(), today, view.entries.map((entry) => dayKey(entry.startMs, zone))) ? "comeback" : null);
   if (summary.few) {
     box.textContent = t("summaryFew");
     return;
