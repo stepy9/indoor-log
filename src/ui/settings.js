@@ -17,7 +17,7 @@ import { goalFor, withGoal } from "../year-goal.js";
 import { changeDay, fromGoalHistory, fromRecords, withRecords, setValue, trackedGeneral, trackedSport, valueOn } from "../history.js";
 import { openDatePicker } from "./datepicker.js";
 import { backupIsDue, downloadBackup, libraryBlock, restoreBackup } from "./library.js";
-import { cloudAvailable, cloudStatus, connectCloud, disconnectCloud, fitBackupOn, onCloudStatus, releaseSync, setFitBackup, setSyncHold, syncNow, uploadFitFiles, fitBackupCoverage, rebuildMissingFits, checkDropboxFits } from "./cloud.js";
+import { cloudAvailable, cloudStatus, connectCloud, disconnectCloud, fitBackupOn, onCloudStatus, releaseSync, setFitBackup, setGarminImport, setSyncHold, syncNow, uploadFitFiles, fitBackupCoverage, rebuildMissingFits, checkDropboxFits } from "./cloud.js";
 import { formatDay, parseDay, todayKey } from "../dates.js";
 import { parseKinomapPlan, setCalorieProfile } from "../core.js";
 import { checkNumber, checkText, markField } from "./validate.js";
@@ -669,6 +669,30 @@ export function importBodyValues(found) {
   saveDefaults({ fitness: { ...saved, history, ...(rest ? { restHeartRate: rest } : {}) } });
 }
 
+const daysFound = (found) => Object.entries(found).filter(([, days]) => Object.keys(days).length);
+
+// "HRV 1, Sleep 1 (days from … to …)": what an import wrote.
+function importedText(counts) {
+  const all = counts.flatMap(([, days]) => Object.keys(days)).sort();
+  return t("garminImportDone", {
+    what: counts.map(([key, days]) => `${t(`body_${key}`)} ${Object.keys(days).length}`).join(", "),
+    from: formatDay(all[0], appState.language),
+    to: formatDay(all.at(-1), appState.language),
+  });
+}
+
+// What the iOS shortcut left in Dropbox: read says there was something of Garmin's, wrote that a day was filled.
+function takeGarminFile(text) {
+  const found = parseGarminPaste(text, todayKey(zone));
+  const missing = missingDays(found, savedHistory());
+  const counts = daysFound(missing);
+  if (counts.length) {
+    importBodyValues(missing);
+    showToast(importedText(counts));
+  }
+  return { read: daysFound(found).length > 0, wrote: counts.length > 0 };
+}
+
 // What the last import read, shown until the dialog is opened again.
 let garminMessage = "";
 
@@ -701,25 +725,19 @@ function garminBlock() {
       return;
     }
     const found = parseGarminPaste(text, todayKey(zone));
-    const any = Object.values(found).some((days) => Object.keys(days).length);
-    take(missingDays(found, savedHistory()), t(any ? "garminPasteNothingNew" : "garminPasteNone"));
+    take(missingDays(found, savedHistory()), t(daysFound(found).length ? "garminPasteNothingNew" : "garminPasteNone"));
   });
   const say = (text) => Object.assign(message, { textContent: text, hidden: false });
   // Writes the values found and says what they were; without any it says why (none).
   function take(found, none) {
-    const counts = Object.entries(found).filter(([, days]) => Object.keys(days).length);
+    const counts = daysFound(found);
     if (!counts.length) {
       say(none);
       return;
     }
     // As a restore: what was imported is where Cancel goes back to, as it came from a file.
     importBodyValues(found);
-    const all = counts.flatMap(([, days]) => Object.keys(days)).sort();
-    garminMessage = t("garminImportDone", {
-      what: counts.map(([key, days]) => `${t(`body_${key}`)} ${Object.keys(days).length}`).join(", "),
-      from: formatDay(all[0], appState.language),
-      to: formatDay(all.at(-1), appState.language),
-    });
+    garminMessage = importedText(counts);
     state.before = snapshot();
     changed();
   }
@@ -1307,6 +1325,7 @@ export function setupSettings({ onTrainers, currentSport }) {
   byId("settingsSave").addEventListener("click", save);
   // Syncing waits while the settings hold unsaved edits, and runs once they are saved or dropped.
   setSyncHold(() => dialog.open && state.dirty);
+  setGarminImport(takeGarminFile);
   // What a sync brought while the dialog is open without edits becomes what Cancel goes back to.
   // Activities added or removed here count at once too.
   window.addEventListener("library-synced", async () => {

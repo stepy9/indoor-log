@@ -117,7 +117,7 @@ async function accessToken() {
 async function downloadText(path) {
   const response = await fetch("https://content.dropboxapi.com/2/files/download", {
     method: "POST",
-    headers: { Authorization: `Bearer ${await accessToken()}`, "Dropbox-API-Arg": JSON.stringify({ path }) },
+    headers: { Authorization: `Bearer ${await accessToken()}`, "Dropbox-API-Arg": asciiJson({ path }) },
   });
   if (response.status === 409) return null;
   if (!response.ok) throw await dropboxError(response);
@@ -336,6 +336,28 @@ export function backupFit(bytes, filename) {
   sendWaitingFits().catch((error) => setStatus("error", error.message));
 }
 
+// What the iOS shortcut saved from Garmin into the app's folder, under any name, as a shortcut cannot always
+// choose it (the app's own files are JSON and FIT, so those are passed over): handed over to the settings, which fill the days without a value, then deleted. Read after the sync, so a value entered on
+// another device is already here and stays. A file with nothing of Garmin's in it is left where it is.
+let takeGarmin = null;
+export function setGarminImport(take) {
+  takeGarmin = take;
+}
+async function importGarminFiles() {
+  const { entries } = await api("files/list_folder", { path: "" });
+  let filled = false;
+  for (const file of entries.filter((item) => item[".tag"] === "file" && !/\.(json|fit)$/i.test(item.name) && item.size < 5_000_000)) {
+    const text = await downloadText(file.path_lower);
+    // Edits begun in the settings meanwhile: the file waits for the next sync.
+    if (text == null || holdSync()) continue;
+    const { read, wrote } = takeGarmin(text);
+    filled ||= wrote;
+    // Only the version read is deleted: one saved meanwhile stays for the next sync.
+    if (read) await api("files/delete_v2", { path: file.path_lower, parent_rev: file.rev }).catch(() => {});
+  }
+  if (filled) window.dispatchEvent(new Event("library-synced"));
+}
+
 // One sync: read the file, merge, write here what came from there and there what is new here.
 let running = null;
 export function syncNow() {
@@ -362,6 +384,7 @@ export function syncNow() {
       setStatus("idle");
       // The pages showing the library or the settings draw again with what came in.
       if (changedHere) window.dispatchEvent(new Event("library-synced"));
+      if (takeGarmin) await importGarminFiles();
       return changedHere;
     } catch (error) {
       setStatus("error", error instanceof NewerSyncError ? t("cloudNewerVersion") : error.message);
