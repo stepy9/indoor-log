@@ -174,10 +174,23 @@ export function plannedGuide(plan, sport, type) {
   return box;
 }
 
+const gamesOn = (plan, day) => plan.games?.on[day] ?? [];
+
+// A link for each game of the day, calling it off or putting it back; named when there are more.
+function gameButtons(plan, day, today, onGame) {
+  const items = gamesOn(plan, day);
+  return items.map(({ id, name, off }) => {
+    const label = t(off ? "gameBackOn" : day < today ? "gameWasNot" : "gameCallOff");
+    const button = Object.assign(document.createElement("button"), { type: "button", className: "link-button diary-plan-why", textContent: items.length > 1 ? `${name}: ${label}` : label });
+    button.addEventListener("click", () => onGame(day, off ? "go" : "skip", id));
+    return button;
+  });
+}
+
 // This week's plan as a checklist: each training day marked done by its workouts (with their scores when given),
 // missed, or what is planned; beside it the week's distance and the longest workouts.
 // onSwap(day), when given, offers a swap on each day planned ahead; swappedWith(day) tells a day already swapped.
-export function drawPlanCard(card, result, { scores = null, withNextStep = false, excused = null, onExcuse = null, onSwap = null, swappedWith = null, doneCell = null, title = null, weekTitle = undefined, longestLabel = undefined, longestNote = undefined } = {}) {
+export function drawPlanCard(card, result, { scores = null, withNextStep = false, excused = null, onExcuse = null, onSwap = null, swappedWith = null, onGame = null, doneCell = null, title = null, weekTitle = undefined, longestLabel = undefined, longestNote = undefined } = {}) {
   const { plan, checklist, sport, chosenDays, longest } = result;
   const today = todayKey(zone);
   const km = (value) => displayNumber(value, value % 1 ? 1 : 0);
@@ -185,16 +198,18 @@ export function drawPlanCard(card, result, { scores = null, withNextStep = false
   const rows = checklist.map((item) => {
     const row = Object.assign(document.createElement("div"), { className: `diary-plan-row is-${item.status}${item.day === today ? " is-today" : ""}` });
     // A mark, not a checkbox: the app marks a day by the workouts in the library.
-    const mark = Object.assign(document.createElement("span"), { className: "diary-plan-mark", textContent: { done: "✓", missed: "–", planned: "" }[item.status] });
+    const mark = Object.assign(document.createElement("span"), { className: "diary-plan-mark", textContent: { done: "✓", missed: "–", planned: "", game: "●", gameOff: "–" }[item.status] });
     mark.setAttribute("aria-label", t(`planStatus_${item.status}`));
     const when = Object.assign(document.createElement("span"), { className: "diary-plan-day", textContent: dayFormat(item.day, { weekday: "short", day: "numeric", month: "numeric" }) });
-    const excuse = item.status !== "done" ? excused?.[item.day] : null;
+    const atGame = item.status === "game" || item.status === "gameOff";
+    const excuse = item.status !== "done" && !atGame ? excused?.[item.day] : null;
     if (excuse) {
       row.classList.add("is-excused");
       mark.textContent = "–";
     }
     const text = item.status === "done"
       ? item.workouts.map((workout) => `${km(Math.round(workout.km * 10) / 10)} km · ${workout.ftpTest ? t("scoreAs_ftpTest") : kindLabel(workout.kind, sport)}`).join(", ")
+      : atGame ? gamesOn(plan, item.day).map(({ name, off }) => (off ? t(off === "answer" ? "gameOff" : `gameOff_${off}`, { name }) : name)).join(", ")
       : excuse ? excuseText(excuse) : item.status === "missed" ? t("planMissed") : planned(item.type);
     row.append(mark, when);
     // The scores in a column of their own after the day, empty on the days not ridden, so the text lines up.
@@ -230,7 +245,10 @@ export function drawPlanCard(card, result, { scores = null, withNextStep = false
       row.classList.add("has-why");
       const cell = Object.assign(document.createElement("span"), { className: "diary-plan-why-cell" });
       // Ridden: why it went easier (illness, fatigue), which the score then takes into account.
-      if (item.status === "done") {
+      if (atGame) {
+        // The game: called off with one click, or back on.
+        if (onGame) cell.append(...gameButtons(plan, item.day, today, onGame));
+      } else if (item.status === "done") {
         const given = excused?.[item.day];
         const why = Object.assign(document.createElement("button"), { type: "button", className: "link-button diary-plan-why", textContent: given ? excuseText(given) : t("easedAsk") });
         why.addEventListener("click", () => onExcuse(item.day));
@@ -245,6 +263,7 @@ export function drawPlanCard(card, result, { scores = null, withNextStep = false
           cell.append(swap);
         }
         cell.append(why);
+        if (onGame && item.status !== "missed") cell.append(...gameButtons(plan, item.day, today, onGame));
       }
       row.append(cell);
     }

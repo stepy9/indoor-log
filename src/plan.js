@@ -92,7 +92,7 @@ export function planStartDay(workouts, today, start = null) {
   return first;
 }
 
-export function nextStep({ workouts, form = 0, ramp = 0, ftp = null, today, focus = null, prefs = {}, lastFtpTest = null, unwell = false, hrvLow = false, shortSleep = false, illnessSigns = false, goal = null, comeback = null }) {
+export function nextStep({ workouts, form = 0, ramp = 0, ftp = null, today, focus = null, prefs = {}, lastFtpTest = null, unwell = false, hrvLow = false, shortSleep = false, illnessSigns = false, goal = null, comeback = null, games = [] }) {
   const steady = workouts.filter((workout) => workout.kind === "steady" && workout.km > 0);
   const since = (days) => addDays(today, -days);
   const recentSteady = steady.filter((workout) => workout.day > since(14));
@@ -201,6 +201,10 @@ export function nextStep({ workouts, form = 0, ramp = 0, ftp = null, today, focu
   // The number set holds, one at most in a lighter week; else by the focus.
   const intervalsSet = Number.isInteger(prefs.intervalsPerWeek);
   let intervalsMax = ftpTest?.due ? 0 : intervalsSet ? (lighter || taper === "final" ? Math.min(1, prefs.intervalsPerWeek) : prefs.intervalsPerWeek) : lighter || taper === "final" || focus === "intense" ? 1 : 2;
+  // A game played in the week (see games.js) is a hard day of its own: one interval workout beside it, not two.
+  const gameIn = (monday) => games.some((day) => day >= monday && day < addDays(monday, 7));
+  const gameTook = !intervalsSet && intervalsMax > 1 && gameIn(thisMonday);
+  if (gameTook) intervalsMax = 1;
   const intervals = {
     set: intervalsSet || Boolean(ftpTest?.due),
     kind,
@@ -224,6 +228,8 @@ export function nextStep({ workouts, form = 0, ramp = 0, ftp = null, today, focu
     while (long.count > 1 && prescribed() > weekKm + 0.05) { long.count -= 1; trimmed.long += 1; }
     while (intervalsMax > 0 && prescribed() > weekKm + 0.05) { intervalsMax -= 1; trimmed.intervals += 1; }
   }
+  // Given back in a week without the game only when the week's distance has room for it.
+  intervals.gameTook = gameTook && !trimmed.intervals && (!weekKm || prescribed() + intervals.km <= weekKm + 0.05);
   if (sick) intervalsMax = 0;
   intervals.max = intervalsMax;
   intervals.due = intervals.due && intervalsThisWeek < intervalsMax;
@@ -262,7 +268,7 @@ export function nextStep({ workouts, form = 0, ramp = 0, ftp = null, today, focu
     const weeksSinceFirst = firstTestWeek ? Math.round((noon(monday) - noon(firstTestWeek)) / (7 * dayMs)) : -1;
     const testWeek = !weekTaper && weeksSinceFirst >= 0 && weeksSinceFirst % prefs.ftpTestWeeks === 0;
     const fewer = isLighter || weekTaper === "final";
-    const intervalsCount = testWeek ? 0 : intervalsSet ? (fewer ? Math.min(1, prefs.intervalsPerWeek) : prefs.intervalsPerWeek) : fewer || focus === "intense" ? 1 : 2;
+    const intervalsCount = testWeek ? 0 : intervalsSet ? (fewer ? Math.min(1, prefs.intervalsPerWeek) : prefs.intervalsPerWeek) : fewer || focus === "intense" || gameIn(monday) ? 1 : 2;
     const goalInWeek = goalDay && goalDay >= monday && goalDay < addDays(monday, 7) ? goalDay : null;
     outlook.push({ monday, lighter: isLighter, taper: weekTaper, goal: goalInWeek, longMinutes: minutesOf(tenthUp(grownKm)), longCount: weekTaper === "final" ? 1 : index === 0 ? long.count : prefs.longPerWeek > 0 ? prefs.longPerWeek : 1, ftpTest: testWeek, intervals: intervalsCount });
   }
@@ -318,12 +324,18 @@ export function trainingDays(workouts, today, chosen = null) {
 // Days excused ({ "YYYY-MM-DD": excuse }) are no training days: the workouts go to the others.
 // swaps: { "YYYY-MM-DD": "YYYY-MM-DD" }, two days whose workouts trade places, laid out first as above; a pair with a
 // day no longer open (ridden, excused, gone by) or with the goal or its opener in it is left as laid out.
+// plan.games: { days, off }, the days of a game outside the app and those it was called off (see games.js). A game's
+// day takes no workout, the day after it nothing hard, the day before it intervals only when no other day is left.
+// A day called off can take the intervals, even one not trained on otherwise, but no more than them.
 export function weekPlan(plan, workouts, today, days, excused = {}, swaps = {}) {
   if (!plan || !days.length) return [];
   const trained = new Set(workouts.map((workout) => workout.day));
+  const games = new Set(plan.games?.days ?? []);
+  const afterGame = (day) => games.has(addDays(day, -1));
+  const beforeGame = (day) => games.has(addDays(day, 1));
   // The goal day is planned whatever the weekday; the two days before it take nothing hard.
   const goal = plan.goal ?? null;
-  const open = Array.from({ length: 7 }, (_, index) => addDays(today, index)).filter((day) => (days.includes(weekdayOf(day)) || day === goal) && !trained.has(day) && !excused[day]);
+  const open = Array.from({ length: 7 }, (_, index) => addDays(today, index)).filter((day) => (days.includes(weekdayOf(day)) || day === goal) && (!games.has(day) || day === goal) && !trained.has(day) && !excused[day]);
   if (!open.length) return [];
   const nearGoal = (day) => Boolean(goal) && day >= addDays(goal, -2) && day <= goal;
   const nextMonday = addDays(mondayOf(today), 7);
@@ -334,7 +346,7 @@ export function weekPlan(plan, workouts, today, days, excused = {}, swaps = {}) 
   const thisWeekOpen = open.filter((day) => day < nextMonday);
   const count = plan.long.count ?? 1;
   const toNextWeek = plan.doneLong || !thisWeekOpen.length;
-  const longDays = (toNextWeek ? open.filter((day) => day >= nextMonday) : thisWeekOpen).filter((day) => !nearGoal(day));
+  const longDays = (toNextWeek ? open.filter((day) => day >= nextMonday) : thisWeekOpen).filter((day) => !nearGoal(day) && !afterGame(day));
   const wantedLong = Math.min(toNextWeek ? count : count - (plan.longDone ?? 0), Math.max(1, longDays.length - 1));
   const longPicks = longDays.filter((day) => plan.longDays?.includes(weekdayOf(day))).slice(0, wantedLong);
   // Days apart counted round the week too, as next week's longer workouts fall on the same weekdays.
@@ -357,7 +369,7 @@ export function weekPlan(plan, workouts, today, days, excused = {}, swaps = {}) 
   // The FTP test when due: the short one on the first usual day not after a longer workout, the 20 minutes
   // ftpTestGap days or more after it (or after the short one done), rested, so not the day after a longer one either.
   if (plan.ftpTest?.due) {
-    const rested = (day) => types.get(day) === "usual" && !longPicks.includes(addDays(day, -1)) && !nearGoal(day);
+    const rested = (day) => types.get(day) === "usual" && !longPicks.includes(addDays(day, -1)) && !nearGoal(day) && !afterGame(day) && !beforeGame(day);
     let after = plan.ftpTest.done ? plan.ftpTest.last : null;
     for (const test of plan.ftpTest.done ? ["ftpTest"] : ["ftpTestShort", "ftpTest"]) {
       const day = open.find((candidate) => rested(candidate) && (!after || candidate >= addDays(after, ftpTestGap)));
@@ -375,11 +387,13 @@ export function weekPlan(plan, workouts, today, days, excused = {}, swaps = {}) 
   const room = usualLeft >= 2 ? usualLeft - 1 : open.length === 2 && usualLeft === 1 ? 1 : 0;
   // This week's are the ones still owed: on its days if any is away from the longer workouts, else on one the day
   // before a longer workout (never the day after), rather than slipping into next week.
-  const usualDays = open.filter((day) => types.get(day) === "usual" && !nearGoal(day));
+  const calledOff = (plan.games?.off ?? []).filter((day) => day >= today && day < addDays(today, 7) && !open.includes(day) && !trained.has(day) && !excused[day]);
+  const usualDays = [...open.filter((day) => types.get(day) === "usual"), ...calledOff].sort().filter((day) => !nearGoal(day) && !afterGame(day));
   const away = usualDays.filter((day) => !tires || !nearLong(day));
   const thisWeekAway = away.filter((day) => day < nextMonday);
   const notAfter = usualDays.filter((day) => day < nextMonday && !longPicks.includes(addDays(day, -1)));
-  const free = thisWeekAway.length ? thisWeekAway : notAfter.length ? notAfter : away;
+  const calm = (list) => list.filter((day) => !beforeGame(day));
+  const free = [calm(thisWeekAway), calm(notAfter), thisWeekAway, notAfter, calm(away)].find((list) => list.length) ?? away;
   // The weekdays set for them first, a usual day each, even the day before a longer workout (not the day after one
   // that tires); then spread out: the middle open day first, then the one farthest from those taken.
   const picks = usualDays.filter((day) => plan.intervalDays?.includes(weekdayOf(day)) && (!tires || !longPicks.includes(addDays(day, -1)))).slice(0, Math.min(wanted, room));
@@ -399,7 +413,7 @@ export function weekPlan(plan, workouts, today, days, excused = {}, swaps = {}) 
     types.set(one, pair[1]);
     types.set(other, pair[0]);
   }
-  return open.map((day) => ({ day, type: types.get(day) }));
+  return [...types.keys()].sort().map((day) => ({ day, type: types.get(day) }));
 }
 
 // Next week, Monday to Sunday, laid out as this week's plan would lay it out then, for a look ahead: nothing of it
@@ -409,7 +423,11 @@ export function weekPlan(plan, workouts, today, days, excused = {}, swaps = {}) 
 export function nextWeekPlan(plan, workouts, today, days, excused = {}, swaps = {}) {
   if (!plan || !days.length) return { plan, days: [], checklist: [] };
   const monday = addDays(mondayOf(today), 7);
-  const ahead = { ...plan, longDone: 0, doneLong: false, ftpTest: null, intervals: { ...plan.intervals, done: 0, due: (plan.intervals.max ?? 1) > 0 } };
+  // A game takes the second interval workout of its own week only.
+  const game = plan.games?.days.some((day) => day >= monday && day < addDays(monday, 7));
+  const most = plan.intervals.max ?? 1;
+  const max = plan.intervals.set ? most : game ? Math.min(most, 1) : most + (plan.intervals.gameTook && most > 0 ? 1 : 0);
+  const ahead = { ...plan, longDone: 0, doneLong: false, ftpTest: null, intervals: { ...plan.intervals, max, done: 0, due: max > 0 } };
   return {
     plan: ahead,
     days: weekPlan(ahead, workouts, monday, days, excused, swaps),
@@ -489,6 +507,8 @@ export function kmByKindByWeek(workouts, plan, today, weeks = 8, log = {}, start
 // A day trained on is done, with its workouts; a training day gone by without one is missed; the days ahead
 // carry what weekPlan lays on them. [{ day, status: "done" | "missed" | "planned", type, workouts }]
 // A training day excused and not ridden shows as off ("off" planned ahead, missed gone by, the excuse telling why).
+// A game outside the app (plan.games) has its day with the status "game", one called off from today on "gameOff"
+// unless the day has a workout.
 export function weekChecklist(plan, workouts, today, days, excused = {}, swaps = {}) {
   const monday = mondayOf(today);
   const week = Array.from({ length: 7 }, (_, index) => addDays(monday, index));
@@ -496,7 +516,8 @@ export function weekChecklist(plan, workouts, today, days, excused = {}, swaps =
   return week.flatMap((day) => {
     const done = workouts.filter((workout) => workout.day === day);
     if (done.length) return [{ day, status: "done", type: done.some((workout) => workout.ftpTest) ? "ftpTest" : done.some((workout) => workout.kind === "intervals") ? "intervals" : done.some((workout) => plan && workout.km >= plan.long.fromKm - 0.05) ? "long" : "usual", workouts: done }];
-    if (!days.includes(weekdayOf(day)) && day !== plan?.goal) return [];
+    if (plan?.games?.days.includes(day) && day !== plan.goal) return [{ day, status: "game", type: null, workouts: [] }];
+    if (!days.includes(weekdayOf(day)) && day !== plan?.goal && !ahead.has(day)) return plan?.games?.off.includes(day) && day >= today ? [{ day, status: "gameOff", type: null, workouts: [] }] : [];
     if (day < today) return [{ day, status: "missed", type: null, workouts: [] }];
     return [{ day, status: "planned", type: excused[day] ? "off" : ahead.get(day) ?? "usual", workouts: [] }];
   });
@@ -506,13 +527,15 @@ export function weekChecklist(plan, workouts, today, days, excused = {}, swaps =
 // day after a longer workout, or the 20-minute test sooner than ftpTestGap days after the short one (planned or done).
 // days: [{ day, type }] in order; shortDone: the day the short test was ridden this week, or null; tires: whether
 // the longer workout is long enough to keep intervals off the day after (an FTP test keeps off it always).
-// [{ day, rule: "afterLong" | "testGap" }]
-export function planRuleBreaks(days, shortDone = null, tires = true) {
+// games: the days of a game outside the app, the day after which takes nothing hard, a longer workout neither.
+// [{ day, rule: "afterLong" | "testGap" | "afterGame" }]
+export function planRuleBreaks(days, shortDone = null, tires = true, games = []) {
   const typeOn = new Map(days.map((item) => [item.day, item.type]));
   const breaks = [];
   for (const { day, type } of days) {
     const hard = (tires && type === "intervals") || type?.startsWith("ftpTest");
     if (hard && typeOn.get(addDays(day, -1)) === "long") breaks.push({ day, rule: "afterLong" });
+    if ((type === "long" || type === "intervals" || type?.startsWith("ftpTest")) && games.includes(addDays(day, -1))) breaks.push({ day, rule: "afterGame" });
     if (type === "ftpTest") {
       const short = days.find((item) => item.type === "ftpTestShort")?.day ?? shortDone;
       if (short && (short > day || day < addDays(short, ftpTestGap))) breaks.push({ day, rule: "testGap" });

@@ -21,6 +21,7 @@ import { infoHint, richTip } from "./info.js";
 import { excuses, excuseText, openExcuse, swappedWith, swaps } from "./excuse.js";
 import { kmByKindByWeek, longestByWeek, nextWeekPlan, planPeriods, planSpan } from "../plan.js";
 import { openSwap } from "./swap.js";
+import { answerGame, gameAnswer } from "./games.js";
 import { kindLabel } from "./library.js";
 import { workoutProfile } from "./workouts.js";
 
@@ -438,6 +439,19 @@ function todayCard(result, scored, fatigue, entries, settings) {
     side.append(part);
   };
   if (excused[now]) main.append(node("p", { class: "training-today-done is-excused" }, t("trainingTodayExcused", { reason: excuseText(excused[now]) })));
+  // A game outside the app today: asked whether it is on, then only said, with a way to change it.
+  const gameToday = item?.status === "game";
+  for (const { id, name } of gameToday ? result.plan.games.on[now].filter((game) => !game.off) : []) {
+    const going = gameAnswer(now, id) === "go";
+    const box = node("div", { class: "training-game" });
+    const answer = (label, value, style = "outline-button") => {
+      const button = node("button", { type: "button", class: style }, t(label));
+      button.addEventListener("click", () => answerGame(now, now, value, [id]));
+      return button;
+    };
+    box.append(node("span", {}, t(going ? "gameToday" : "gameAsk", { name })), ...(going ? [answer("gameNotGoing", "skip", "link-button")] : [answer("gameGoing", "go"), answer("gameNotGoing", "skip")]));
+    main.append(box);
+  }
   if (done) {
     const line = node("p", { class: "training-today-done" }, t("trainingTodayDone"));
     for (const scoredItem of scored.filter((entry) => entry.day === now)) {
@@ -484,7 +498,7 @@ function todayCard(result, scored, fatigue, entries, settings) {
   // while ill or injured, nor in the first half of the way back after it.
   const back = result.plan.comeback;
   const unwellToday = healthReasons.has(excused[now]?.reason);
-  const strength = unwellToday || (back && back.day <= back.easyDays / 2) ? null : strengthBlock(now, { type: item?.status === "planned" && !excused[now] ? item.type : null, taper: result.plan.taper ?? null });
+  const strength = gameToday || unwellToday || (back && back.day <= back.easyDays / 2) ? null : strengthBlock(now, { type: item?.status === "planned" && !excused[now] ? item.type : null, taper: result.plan.taper ?? null });
   if (strength) extra(t("exercisesStrength"), strength);
   // A set on the mat any day: mobility, flexibility or yin, and what of it was done today.
   extra(t("routineTitle"), routineBlock(now, { recovery: excused[now]?.reason === "illness" ? { reason: "ill", minutes: 10 } : unwellToday ? null : recoveryNeed(loadHistory(entries, settings, zone, now), now, feelLog()[now] || null) }));
@@ -685,7 +699,7 @@ function drawWeek(week, { result, scored, sport, last, log, workouts }) {
     return;
   }
   if (view.week === "next") {
-    drawPlanCard(week, nextResult, { scores: {}, withNextStep: true, excused: excuses(), onExcuse: (day) => openExcuse(day, render), onSwap: (day) => openSwap(nextResult, day, todayKey(zone), render), swappedWith: (day) => swappedWith(sport, day), title, weekTitle: t("summaryNextWeek"), longestLabel: t("weekTab_next").toLowerCase(), longestNote: t("planLongestNoteNext") });
+    drawPlanCard(week, nextResult, { scores: {}, withNextStep: true, excused: excuses(), onExcuse: (day) => openExcuse(day, render), onSwap: (day) => openSwap(nextResult, day, todayKey(zone), render), swappedWith: (day) => swappedWith(sport, day), onGame: (day, answer, id) => answerGame(day, day, answer, [id]), title, weekTitle: t("summaryNextWeek"), longestLabel: t("weekTab_next").toLowerCase(), longestNote: t("planLongestNoteNext") });
     week.querySelector(".panel-title-row").replaceWith(head());
     week.querySelector(".diary-plan-list").prepend(node("p", { class: "field-note" }, t("weekNextNote")));
     return;
@@ -693,7 +707,7 @@ function drawWeek(week, { result, scored, sport, last, log, workouts }) {
   {
     const byDay = {};
     for (const item of scored) if (item.result) (byDay[item.day] ??= []).push(item.result.score);
-    drawPlanCard(week, result, { scores: byDay, withNextStep: true, excused: excuses(), onExcuse: (day) => openExcuse(day, render), onSwap: (day) => openSwap(result, day, todayKey(zone), render), swappedWith: (day) => swappedWith(sport, day), doneCell: (day) => daysWorkouts(scored.filter((item) => item.day === day).sort((a, b) => a.entry.startMs - b.entry.startMs).map((item) => item.entry), day, sport), title });
+    drawPlanCard(week, result, { scores: byDay, withNextStep: true, excused: excuses(), onExcuse: (day) => openExcuse(day, render), onSwap: (day) => openSwap(result, day, todayKey(zone), render), swappedWith: (day) => swappedWith(sport, day), onGame: (day, answer, id) => answerGame(day, day, answer, [id]), doneCell: (day) => daysWorkouts(scored.filter((item) => item.day === day).sort((a, b) => a.entry.startMs - b.entry.startMs).map((item) => item.entry), day, sport), title });
     week.querySelector(".panel-title-row").replaceWith(head());
     // Why the plan holds back this week, under the days.
     const notes = planNotes(plan);

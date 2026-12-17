@@ -26,7 +26,7 @@ export function openSwap(result, day, today, onDone) {
   for (const other of others) {
     // The week as it would be after the swap, and what of the plan's rules it breaks.
     const after = result.days.map((item) => ({ day: item.day, type: item.day === day ? other.type : item.day === other.day ? typeOf.get(day) : item.type }));
-    const breaks = planRuleBreaks(after, shortDone, longTires(plan)).filter((item) => item.day === day || item.day === other.day);
+    const breaks = planRuleBreaks(after, shortDone, longTires(plan), plan.games?.days).filter((item) => item.day === day || item.day === other.day);
     const button = node("button", { type: "button", class: "swap-option" });
     button.append(node("strong", {}, format(other.day)), node("span", {}, plannedText(plan, sport, other.type)));
     // The day it is swapped with already: choosing it swaps back.

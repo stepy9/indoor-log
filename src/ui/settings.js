@@ -26,6 +26,7 @@ import { defaultKinomapIds, defaultKinomapNotes, defaultKinomapPlans, defaultKin
 import { editWorkoutOnShow, workoutList } from "./workouts.js";
 import { withTip } from "./info.js";
 import { bodyStatus } from "../reminders.js";
+import { answerGame, gameList, gameSettings } from "./games.js";
 import { parseGarminCsv } from "../garmin-csv.js";
 import { missingDays, parseGarminPaste } from "../garmin-paste.js";
 
@@ -335,7 +336,7 @@ function generalPane() {
   remindBox.checked = !remembered().reminders?.off;
   remindBox.addEventListener("change", () => saveFitness({ reminders: { ...remembered().reminders, off: !remindBox.checked } }));
   remind.append(remindBox, " ", node("span", {}, t("settingsReminders")));
-  pane.append(grid, node("p", { class: "field-note" }, t("settingsCaloriesNote")), weightBlock(), remind, node("p", { class: "field-note" }, t("settingsRemindersNote")), garminBlock(), cloudBlock(), backupBlock(), libraryBlock(state.entries));
+  pane.append(grid, node("p", { class: "field-note" }, t("settingsCaloriesNote")), weightBlock(), remind, node("p", { class: "field-note" }, t("settingsRemindersNote")), gameBlock(), garminBlock(), cloudBlock(), backupBlock(), libraryBlock(state.entries));
   return pane;
 }
 
@@ -695,6 +696,75 @@ function takeGarminFile(text) {
   if (read && !counts.length) showToast(t("garminPasteNothingNew"), 6);
   if (!read) showToast(t("garminFileUnread", { start: text.trim().slice(0, 30) || "–" }), 12, "!");
   return { read, wrote: counts.length > 0 };
+}
+
+// The days without a game being typed, and for which of them (empty: all).
+let gameOff = { from: null, to: null, id: "" };
+
+// Sports played outside the app on usual weekdays: each with its name, days and the holidays it is off on by
+// itself; under them a stretch to call them off by hand.
+function gameBlock() {
+  const block = node("div", { class: "settings-block" });
+  const list = gameList();
+  const write = (next) => {
+    saveFitness({ games: { list: next } });
+    changed();
+  };
+  const title = node("div", { class: "panel-title-row" });
+  const add = node("button", { type: "button", class: "outline-button" }, t("gameAdd"));
+  add.addEventListener("click", () => write([...list, { id: Date.now().toString(36), name: "", days: [], holidays: true, school: true }]));
+  title.append(withTip(node("h4", {}, t("gameTitle")), t("gameNote")), add);
+  block.append(title);
+  list.forEach((game, index) => {
+    const update = (patch) => write(list.map((item, at) => (at === index ? { ...item, ...patch } : item)));
+    const name = node("input", { type: "text", "data-key": `goal-name-game-${game.id}`, "aria-label": t("gameName"), placeholder: t("gameNamePlaceholder") });
+    name.value = game.name ?? "";
+    name.maxLength = 40;
+    name.addEventListener("change", () => {
+      const text = checkText(name, { required: false, maxLength: 40 });
+      if (text !== undefined) update({ name: text || "" });
+    });
+    const remove = node("button", { type: "button", class: "link-button" }, t("delete"));
+    remove.addEventListener("click", () => write(list.filter((_, at) => at !== index)));
+    const row = node("div", { class: "settings-goal" });
+    row.append(name, daysRow(`game-day-${game.id}`, t("gameDays"), game.days, (days) => update({ days: days ?? [] })), remove);
+    const offs = node("div", { class: "settings-goal settings-game-off" });
+    for (const key of ["holidays", "school"]) {
+      const label = node("label", { class: "check-field" });
+      const box = node("input", { type: "checkbox", "data-key": `game-${key}-${game.id}` });
+      box.checked = game[key] !== false;
+      box.addEventListener("change", () => update({ [key]: box.checked }));
+      label.append(box, " ", node("span", {}, t(`game_${key}`)));
+      offs.append(label);
+    }
+    block.append(row, offs);
+  });
+  const games = gameSettings();
+  if (games.length) {
+    if (!games.some((game) => game.id === gameOff.id)) gameOff.id = "";
+    const off = node("div", { class: "settings-goal" });
+    const apply = node("button", { type: "button", class: "outline-button" }, t("gameOffApply"));
+    apply.disabled = !gameOff.from || !gameOff.to || gameOff.to < gameOff.from;
+    const pick = (key) => (day) => {
+      gameOff = { ...gameOff, [key]: day };
+      render();
+    };
+    const which = node("select", { "data-key": "game-off-which", "aria-label": t("gameName") });
+    which.append(new Option(t("gameOffAll"), ""), ...games.map((game) => new Option(game.name, game.id)));
+    which.value = gameOff.id;
+    which.hidden = games.length < 2;
+    which.addEventListener("change", () => { gameOff.id = which.value; });
+    apply.addEventListener("click", () => {
+      const names = games.filter((game) => !gameOff.id || game.id === gameOff.id).map((game) => game.name).join(", ");
+      answerGame(gameOff.from, gameOff.to, "skip", gameOff.id ? [gameOff.id] : null);
+      showToast(t("gameOffSaved", { name: names, from: formatDay(gameOff.from, appState.language), to: formatDay(gameOff.to, appState.language) }));
+      gameOff = { from: null, to: null, id: "" };
+      render();
+    });
+    off.append(which, node("span", { class: "settings-label" }, t("gameOffFrom")), dateField("game-off-from", gameOff.from, pick("from")), node("span", { class: "settings-label" }, t("gameOffTo")), dateField("game-off-to", gameOff.to, pick("to")), apply);
+    block.append(off);
+  }
+  return block;
 }
 
 // What the last import read, shown until the dialog is opened again.

@@ -1485,6 +1485,10 @@ input.is-invalid[aria-invalid="true"], input.is-invalid[aria-invalid="true"]:foc
 .excuse-other { width: 100%; margin-top: 10px; }
 .excuse-other[hidden] { display: none; }
 .excuse-range { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
+.settings-game-off { gap: 4px 20px; margin-bottom: 12px; }
+.training-game { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 8px 0; font-weight: 600; }
+.diary-plan-row.is-game .diary-plan-mark { border-color: var(--compare-5); color: var(--compare-5); }
+.diary-plan-row.is-gameOff .diary-plan-text { color: var(--muted); }
 .training-today-done.is-excused { color: var(--muted); }
 @media (max-width: 640px) {
   /* On a phone the links go under the workout's text, leaving it the row's width. */

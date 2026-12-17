@@ -3,7 +3,7 @@ import { planLevelText } from "./units.js";
 import { node } from "./dom.js";
 import { ftpRecords, weightRecords, activityLoad, estimateMaxHeartRate, ftpOn, ftpSourceOn, ftpSuggestion, curveDurations, decoupling, outputAtHeartRate, commonHeartRate, heartRateWindow, fatigueDays, fitnessDays, forSport, formState, formSummary, heartRateAt, freshInDays, goalForecast, goalPlan, weightOn, heartRateZones, loadHistory, powerCurve, powerZones, timeInZones, lapHeartRates, focusAdvice, trainingFocus } from "../fitness.js";
 import { bestTime, effortDistances, isFtpTest, workoutKind } from "../analysis.js";
-import { longestByWeek, nextStep, steadyCadence, steadyStartWatts, suggestedLevels, trainingDays, weekChecklist, weekPlan, planSpan } from "../plan.js";
+import { longestByWeek, nextStep, steadyCadence, steadyStartWatts, suggestedLevels, trainingDays, weekChecklist, weekPlan, planSpan, outlookWeeks } from "../plan.js";
 import { axisTicks, dayMs, mondayOf, noon, todayKey } from "../dates.js";
 import { bodyPoints } from "../reminders.js";
 import { hrvDays, hrvOn, hrvSeries } from "../hrv.js";
@@ -14,6 +14,8 @@ import { bodyHistory, goalOn, addFtpRecord, currentFtp, dismiss, dismissed, open
 import { addDays, dayKey, weekNumber } from "../diary.js";
 import { anyTraining, hasTraining, keepPlan, planLog } from "./score.js";
 import { excuses, swaps } from "./excuse.js";
+import { gameDays } from "../games.js";
+import { gameLog, gameSettings } from "./games.js";
 import { defaultKinomapWorkouts, comeback, healthReasons, pickWorkouts, recentlyUnwell, withAddedWorkouts } from "../training.js";
 import { regularity } from "../regularity.js";
 import { goalFor, yearProgress } from "../year-goal.js";
@@ -197,8 +199,12 @@ export function trainingPlan(entries, chosen = "all") {
   // from its start.
   const span = planSpan(settings.sports[sport]?.plan ?? {}, todayKey(zone));
   if (span.state === "ended") return null;
-  const plan = last ? nextStep({ workouts, form: last.fitness - last.fatigue, ramp: last.fitness - (history.at(-8)?.fitness ?? last.fitness), ftp: currentFtp(settings, sport), today: todayKey(zone), focus, prefs: { ...planPrefs(settings, sport), start: span.period?.start ?? null }, lastFtpTest: lastFtpTyped(settings, sport), unwell: recentlyUnwell(excuses(), todayKey(zone)), hrvLow: hrvOn(hrvDays(bodyHistory().hrv), todayKey(zone))?.status === "low", shortSleep: (sleepOn(bodyHistory().sleep, todayKey(zone)) ?? Infinity) < shortSleepHours, illnessSigns: Boolean(illnessSigns(bodyHistory(), todayKey(zone))), comeback: comeback(excuses(), todayKey(zone), entries.map((entry) => dayKey(entry.startMs, zone))), goal: settings.sports[sport]?.goal?.day ?? null }) : null;
+  // The games outside the app on their usual weekdays, from the day before this week to the end of the outlook.
+  const outside = gameSettings();
+  const games = outside.length ? gameDays(outside, gameLog(), excuses(), addDays(mondayOf(todayKey(zone)), -1), outlookWeeks * 7 + 1) : null;
+  const plan = last ? nextStep({ workouts, games: games?.days ?? [], form: last.fitness - last.fatigue, ramp: last.fitness - (history.at(-8)?.fitness ?? last.fitness), ftp: currentFtp(settings, sport), today: todayKey(zone), focus, prefs: { ...planPrefs(settings, sport), start: span.period?.start ?? null }, lastFtpTest: lastFtpTyped(settings, sport), unwell: recentlyUnwell(excuses(), todayKey(zone)), hrvLow: hrvOn(hrvDays(bodyHistory().hrv), todayKey(zone))?.status === "low", shortSleep: (sleepOn(bodyHistory().sleep, todayKey(zone)) ?? Infinity) < shortSleepHours, illnessSigns: Boolean(illnessSigns(bodyHistory(), todayKey(zone))), comeback: comeback(excuses(), todayKey(zone), entries.map((entry) => dayKey(entry.startMs, zone))), goal: settings.sports[sport]?.goal?.day ?? null }) : null;
   if (!plan) return null;
+  plan.games = games;
   // A high sleep debt is only told, it holds nothing back.
   const debt = sleepDebtOn(bodyHistory(), todayKey(zone));
   plan.sleepDebt = debt >= highSleepDebt ? debt : null;
@@ -295,12 +301,20 @@ function comebackVolume({ day, days, idle, share, full }) {
   return share < 1 ? t("comebackPart", { day, days, idle, share: Math.round(share * 100), full: shortDay(full) }) : t("comebackFull");
 }
 
+// The games outside the app this week and what they change.
+function gameNotes(plan) {
+  const week = mondayOf(todayKey(zone));
+  const names = (plan.games?.days ?? []).filter((day) => mondayOf(day) === week).flatMap((day) => plan.games.on[day].filter((item) => !item.off).map((item) => item.name));
+  return names.length ? [t(plan.intervals.gameTook ? "nextGameOne" : "nextGame", { name: [...new Set(names)].join(", ") })] : [];
+}
+
 // Why the plan holds back, or that this is a lighter week, as notes to show beside it.
 export function planNotes(plan) {
   return [
     ...(plan.lighter ? [t("nextLighter")] : []),
     ...(plan.taper ? [t(`nextTaper_${plan.taper}`, { day: dayText(plan.goal, { weekday: "short", day: "numeric", month: "numeric" }) })] : []),
     ...plan.holds.map((hold) => t(`nextHold_${hold}`, hold === "comeback" ? { volume: comebackVolume(plan.comeback), hard: shortDay(plan.comeback.hard) } : undefined)),
+    ...gameNotes(plan),
     ...(plan.sleepDebt ? [t("nextSleepDebt", { debt: sleepText(plan.sleepDebt) })] : []),
     ...(plan.tooHard ? [t("nextTooHard")] : []),
     ...(plan.trimmed?.long || plan.trimmed?.intervals ? [t("nextTrimmed", {
