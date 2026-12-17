@@ -231,6 +231,6 @@ test("the rowing drills run in strokes, each ended with Done, the single leg on 
   const work = set.steps.filter((step) => step.type === "work");
   assert.ok(work.every((step) => step.reps > 0 && !step.seconds));
   assert.deepEqual(work.filter((step) => step.id === "rowSingleLeg").map((step) => step.side), [1, 2]);
-  assert.equal(work[0].id, "rowArms");
+  assert.deepEqual([...new Set(work.map((step) => step.id))], ["rowLegs", "rowSingleLeg", "rowArmsBody", "rowArms", "rowHalfSlide", "rowFull"]);
   assert.ok(set.minutes >= 3 && set.minutes <= 8, String(set.minutes));
 });
