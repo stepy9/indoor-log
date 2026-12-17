@@ -7,7 +7,7 @@ import { longestByWeek, nextStep, steadyCadence, steadyStartWatts, suggestedLeve
 import { axisTicks, dayMs, mondayOf, noon, todayKey } from "../dates.js";
 import { bodyPoints } from "../reminders.js";
 import { hrvDays, hrvOn, hrvSeries } from "../hrv.js";
-import { shortSleepHours, sleepOn } from "../sleep.js";
+import { highSleepDebt, shortSleepHours, sleepDebtOn, sleepOn } from "../sleep.js";
 import { feverish, illnessSigns } from "../illness.js";
 import { sleepText } from "./diary.js";
 import { bodyHistory, goalOn, addFtpRecord, currentFtp, dismiss, dismissed, openSettings, perKgText, setByHand, setMaxHeartRate, settingsFor, typedMaxHeartRate } from "./settings.js";
@@ -199,6 +199,9 @@ export function trainingPlan(entries, chosen = "all") {
   if (span.state === "ended") return null;
   const plan = last ? nextStep({ workouts, form: last.fitness - last.fatigue, ramp: last.fitness - (history.at(-8)?.fitness ?? last.fitness), ftp: currentFtp(settings, sport), today: todayKey(zone), focus, prefs: { ...planPrefs(settings, sport), start: span.period?.start ?? null }, lastFtpTest: lastFtpTyped(settings, sport), unwell: recentlyUnwell(excuses(), todayKey(zone)), hrvLow: hrvOn(hrvDays(bodyHistory().hrv), todayKey(zone))?.status === "low", shortSleep: (sleepOn(bodyHistory().sleep, todayKey(zone)) ?? Infinity) < shortSleepHours, illnessSigns: Boolean(illnessSigns(bodyHistory(), todayKey(zone))), comeback: comeback(excuses(), todayKey(zone), entries.map((entry) => dayKey(entry.startMs, zone))), goal: settings.sports[sport]?.goal?.day ?? null }) : null;
   if (!plan) return null;
+  // A high sleep debt is only told, it holds nothing back.
+  const debt = sleepDebtOn(bodyHistory(), todayKey(zone));
+  plan.sleepDebt = debt >= highSleepDebt ? debt : null;
   // The goal's name, for the day it is planned on.
   plan.goalName = plan.goal ? settings.sports[sport]?.goal?.name || null : null;
   // The steady workouts' heart rate: the second zone of the sport's own zones.
@@ -298,6 +301,7 @@ export function planNotes(plan) {
     ...(plan.lighter ? [t("nextLighter")] : []),
     ...(plan.taper ? [t(`nextTaper_${plan.taper}`, { day: dayText(plan.goal, { weekday: "short", day: "numeric", month: "numeric" }) })] : []),
     ...plan.holds.map((hold) => t(`nextHold_${hold}`, hold === "comeback" ? { volume: comebackVolume(plan.comeback), hard: shortDay(plan.comeback.hard) } : undefined)),
+    ...(plan.sleepDebt ? [t("nextSleepDebt", { debt: sleepText(plan.sleepDebt) })] : []),
     ...(plan.tooHard ? [t("nextTooHard")] : []),
     ...(plan.trimmed?.long || plan.trimmed?.intervals ? [t("nextTrimmed", {
       km: plan.weekKm,
@@ -843,7 +847,8 @@ function seriesData(key, from, end, history, load) {
     return { points: series.filter((day) => day.value).map((day) => ({ day: day.day, value: day.value })), series, first };
   }
   const points = bodyPoints(history[key], from, end);
-  return { points: key === "sleep" ? points.filter((point) => !point.carried) : points, first };
+  if (key === "sleep") return { points: points.filter((point) => !point.carried), needs: bodyPoints(history.sleepNeed, from, end).filter((point) => !point.carried), first };
+  return { points, first };
 }
 
 // A scale over the values: { min, max, step }, from 0 for the load, held close to them.
@@ -893,7 +898,8 @@ function renderBodyChart(load) {
   const has = data.length > 0;
   chart.parentElement.hidden = !has;
   byId("fitnessBodyEmpty").hidden = has;
-  byId("fitnessHrvNote").hidden = !has || !picked.some((item) => item.key === "hrv");
+  const notes = has ? ["hrv", "sleep"].filter((key) => picked.some((item) => item.key === key)).map((key) => t(`${key}Note`)) : [];
+  Object.assign(byId("fitnessBodyNote"), { textContent: notes.join("\n"), hidden: !notes.length });
   view.bodyLayout = null;
   if (!has) return;
   const width = Math.max(300, Math.round(chart.parentElement.getBoundingClientRect().width) || 600);
@@ -908,7 +914,7 @@ function renderBodyChart(load) {
   data.forEach((series, index) => {
     const { item, points } = series;
     if (!points.length) return;
-    const values = [...points.map((point) => point.value), ...(series.series ?? []).flatMap((day) => [day.average, day.low, day.high]).filter(Number.isFinite), ...(item.key === "sleep" ? [shortSleepHours] : []), ...(item.key === "skinTemp" ? [0] : [])];
+    const values = [...points.map((point) => point.value), ...(series.series ?? []).flatMap((day) => [day.average, day.low, day.high]).filter(Number.isFinite), ...(item.key === "sleep" ? [shortSleepHours, ...series.needs.map((night) => night.value)] : []), ...(item.key === "skinTemp" ? [0] : [])];
     const scale = bodyScale(values, item.key === "load");
     const yFor = (value) => margin.top + ((scale.max - value) / (scale.max - scale.min)) * (height - margin.top - margin.bottom);
     series.yFor = yFor;
@@ -927,6 +933,8 @@ function renderBodyChart(load) {
     if (series.series) layers.push(...hrvLayers(series.series, xForKey, yFor, item.color));
     if (item.key === "skinTemp") layers.push(node("line", { x1: margin.left, x2: width - margin.right, y1: yFor(feverish), y2: yFor(feverish), class: "fitness-sleep-limit", style: `stroke: ${item.color}` }));
     if (item.key === "sleep") layers.push(node("line", { x1: margin.left, x2: width - margin.right, y1: yFor(shortSleepHours), y2: yFor(shortSleepHours), class: "fitness-sleep-limit", style: `stroke: ${item.color}` }));
+    // The sleep Garmin says each night needed, as a thin dashed line over the nights.
+    if (series.needs?.length > 1) layers.push(node("path", { class: "fitness-line fitness-sleep-need", d: series.needs.map((night, at) => `${at ? "L" : "M"}${xForKey(night.day).toFixed(1)},${yFor(night.value).toFixed(1)}`).join(""), style: `stroke: ${item.color}` }));
     // The HRV's line is the week's average; the others join their values, the held ones going on to today.
     if (!series.series) {
       const held = item.key === "weight" || item.key === "restHeartRate";
@@ -993,6 +1001,17 @@ function showBodyTooltip(event) {
     return row;
   });
   const status = layout.data.find((series) => series.series)?.series.find((item) => item.day === day)?.status;
+  // The night's need and the debt of the week up to it.
+  if (layout.data.some((series) => series.needs)) {
+    const need = sleepOn(layout.history.sleepNeed, day);
+    const debt = sleepDebtOn(layout.history, day);
+    for (const [label, value] of [["body_sleepNeed", need], ["sleepDebtLabel", debt]]) {
+      if (value === null) continue;
+      const row = node("div", { class: "diary-tooltip-row" });
+      row.append(node("span", {}, t(label)), node("strong", {}, sleepText(value)));
+      rows.push(row);
+    }
+  }
   if (status) rows.push(node("div", { class: "diary-tooltip-row" }, `HRV ${t(`hrvStatus_${status}`)}`));
   tooltip.replaceChildren(node("div", { class: "diary-tooltip-when" }, dayText(day, { weekday: "long", day: "numeric", month: "numeric", year: "numeric" })), ...rows);
   tooltip.hidden = false;

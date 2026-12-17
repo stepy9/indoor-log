@@ -13,7 +13,7 @@ import { bodyHistory, bodyToday, enterBodyValue, kinomapIds, ownPlans, settingsF
 import { kinomapLink } from "../training.js";
 import { workoutProfile } from "./workouts.js";
 import { hrvDays, hrvOn } from "../hrv.js";
-import { shortSleepHours, sleepParts } from "../sleep.js";
+import { shortSleepHours, sleepDebtOn, sleepParts } from "../sleep.js";
 import { checkNumber, markField } from "./validate.js";
 import { feelLog, feelValues, setFeel } from "./feel.js";
 import { kindsOfWeek, kmByKindByWeek, weekKmByKind } from "../plan.js";
@@ -1133,7 +1133,8 @@ function renderReminders() {
       // The HRV with how its week stands against the usual range; a short night entered for today puts the intervals off.
       const standing = key === "hrv" ? hrvOn(hrvDays(bodyHistory().hrv), todayKey(zone))?.status : null;
       const short = key === "sleep" && days === 0 && value < shortSleepHours;
-      Object.assign(note, { className: "diary-reminder-age", textContent: [ageText(days), standing ? t(`hrvStatus_${standing}`) : "", short ? t("sleepShort") : ""].filter(Boolean).join(" · ") || " " });
+      const debt = key === "sleep" ? sleepDebtOn(bodyHistory(), todayKey(zone)) : null;
+      Object.assign(note, { className: "diary-reminder-age", textContent: [ageText(days), standing ? t(`hrvStatus_${standing}`) : "", short ? t("sleepShort") : "", debt ? t("sleepDebt", { debt: sleepText(debt) }) : ""].filter(Boolean).join(" · ") || " " });
     }
     const controls = document.createElement("div");
     controls.className = "diary-reminder-controls";
