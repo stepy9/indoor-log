@@ -13,14 +13,14 @@ import { sleepText } from "./diary.js";
 import { bodyHistory, goalOn, addFtpRecord, currentFtp, dismiss, dismissed, openSettings, perKgText, setByHand, setMaxHeartRate, settingsFor, typedMaxHeartRate } from "./settings.js";
 import { addDays, dayKey, weekNumber } from "../diary.js";
 import { anyTraining, hasTraining, keepPlan, planLog } from "./score.js";
-import { excuses, swaps } from "./excuse.js";
+import { excuseIcons, excuses, swaps } from "./excuse.js";
 import { gameDays, withHardGames } from "../games.js";
 import { gameAnswers, gameSettings } from "./games.js";
-import { defaultKinomapWorkouts, comeback, healthReasons, pickWorkouts, recentlyUnwell, withAddedWorkouts } from "../training.js";
+import { defaultKinomapWorkouts, comeback, healthDays, healthReasons, healthSpells, healthWeekDays, pickWorkouts, recentlyUnwell, withAddedWorkouts } from "../training.js";
 import { regularity } from "../regularity.js";
 import { goalFor, yearProgress } from "../year-goal.js";
 import { busiestBand, strokeBands, strokeDistance } from "../technique.js";
-import { hoverTip, infoHint } from "./info.js";
+import { hoverTip, infoHint, tipOn } from "./info.js";
 import { renderLimited } from "./more.js";
 import { saveDefaults, savedDefaults, settingsChanged } from "./preferences.js";
 import { byId, displayNumber, formatDuration, locale, sportLabel, state, t, zone } from "./context.js";
@@ -433,6 +433,7 @@ function renderLoadChart(history, settings) {
     children.push(node("text", { x: margin.left - 8, y: yFor(value) + 4, class: "diary-axis-label" }, displayNumber(value)));
   }
   children.push(...dateTicks(days[0].day, days.at(-1).day, (key) => xFor(indexOf.get(key) ?? 0), { margin, width, height }));
+  children.push(...healthBands(days[0].day, days.at(-1).day, (key) => xFor(indexOf.get(key)), plotWidth / days.length, { top: margin.top, height: plotHeight }));
   // The form's zones: fresh above +15 and overreaching below −30, shaded where they fall in the scale.
   // Each named in its corner, as they are about the form line, not the load bars.
   const band = (from, to, className, label) => {
@@ -504,6 +505,7 @@ function showLoadTooltip(event) {
     row(t("fitnessFatigue"), displayNumber(day.fatigue), "is-fatigue"),
     // A form that rounds to nothing reads 0, not −0.
     row(t("fitnessFormNext"), Math.abs(form) < 0.5 ? "0" : `${form > 0 ? "+" : ""}${displayNumber(form)}`, "is-form"),
+    ...healthRows(day.day),
   );
   tooltip.hidden = false;
   const card = tooltip.offsetParent.getBoundingClientRect();
@@ -926,7 +928,7 @@ function renderBodyChart(load) {
   const axisEnd = Date.parse(`${end}T00:00:00Z`) + dayMs;
   const xForKey = (key) => margin.left + ((noon(key) - axisStart) / (axisEnd - axisStart)) * (width - margin.left - margin.right);
   const dayWidth = (width - margin.left - margin.right) / ((axisEnd - axisStart) / dayMs);
-  const children = [];
+  const children = healthBands(from, end, xForKey, dayWidth, { top: margin.top, height: height - margin.top - margin.bottom });
   const layers = [];
   data.forEach((series, index) => {
     const { item, points } = series;
@@ -1029,6 +1031,7 @@ function showBodyTooltip(event) {
       rows.push(row);
     }
   }
+  rows.push(...healthRows(day));
   if (status) rows.push(node("div", { class: "diary-tooltip-row" }, `HRV ${t(`hrvStatus_${status}`)}`));
   tooltip.replaceChildren(node("div", { class: "diary-tooltip-when" }, dayText(day, { weekday: "long", day: "numeric", month: "numeric", year: "numeric" })), ...rows);
   tooltip.hidden = false;
@@ -1109,11 +1112,44 @@ function weekGoal(goal, cell) {
   return goal > 0 ? cell(goal) : node("td", {}, "—");
 }
 
-function targetCell(done, target, running, format) {
+// eased: a week mostly lost to illness or injury, whose low share is no failure and stays grey.
+function targetCell(done, target, running, format, eased = false) {
   const share = (done / target) * 100;
   const left = target - done;
   const text = `${displayNumber(share)} %${running && left > 0 ? ` · ${t("fitnessTargetLeft", { time: format(left) })}` : ""}`;
-  return node("td", { class: share >= 100 ? "is-better" : !running && share < 50 ? "is-worse" : "" }, text);
+  return node("td", { class: share >= 100 ? "is-better" : !running && share < 50 ? (eased ? "is-eased" : "is-worse") : "" }, text);
+}
+
+// The days of a week lost to illness and to injury (healthDays) in words: [{ icon, count, text }].
+function healthTexts(days) {
+  return ["illness", "injury"].filter((reason) => days[reason]).map((reason) => {
+    const count = t(`healthDays_${days[reason] === 1 ? "one" : days[reason] <= 4 ? "few" : "many"}`, { count: days[reason] });
+    return { icon: excuseIcons[reason], count, text: `${t(`excuse_${reason}`)}: ${count}` };
+  });
+}
+
+// The same as marks beside the week: the icon with the count, named in the tooltip.
+const healthMarks = (days) => healthTexts(days).map(({ icon, count, text }) => tipOn(node("span", { class: "fitness-week-health", role: "img", "aria-label": text }, `${icon} ${count}`), text));
+
+// The days of illness and injury from to, up to today, as bands behind a chart, each with its icon where it fits.
+// xFor: a day's middle; dayWidth: a day's width.
+function healthBands(from, to, xFor, dayWidth, { top, height }) {
+  const today = todayKey(zone);
+  return healthSpells(excuses(), from, to < today ? to : today).flatMap((spell) => {
+    const left = xFor(spell.from) - dayWidth / 2;
+    const width = xFor(spell.to) + dayWidth / 2 - left;
+    return [
+      node("rect", { x: left, y: top, width, height, class: "fitness-band-health" }),
+      ...(width >= 16 ? [node("text", { x: left + width / 2, y: top + 14, class: "fitness-band-icon" }, excuseIcons[spell.reason])] : []),
+    ];
+  });
+}
+
+// The tooltip's row for a day of illness or injury, none on another day.
+function healthRows(day) {
+  const reason = excuses()[day]?.reason;
+  if (!healthReasons.has(reason) || day > todayKey(zone)) return [];
+  return [node("div", { class: "diary-tooltip-row" }, `${excuseIcons[reason]} ${t(`excuse_${reason}`)}`)];
 }
 
 function renderWeeks(history, entries, settings) {
@@ -1149,10 +1185,15 @@ function renderWeeks(history, entries, settings) {
   const head = node("tr");
   head.append(...[t("fitnessWeek"), t("fitnessWorkouts"), t("lapTime"), ...(target ? [t("fitnessOfTarget", { target: formatDuration(target) })] : []), t("fitnessDistance"), ...(targetKm ? [t("fitnessOfTarget", { target: km(targetKm * 1000) })] : []), t("calories"), t("fitnessLoad"), t("fitnessRamp")].map((label) => node("th", {}, label)));
   const thisMonday = mondayOf(todayKey(zone));
+  const excused = excuses();
   const rows = list.map((week) => {
     const row = node("tr");
+    const health = healthDays(excused, week.monday, todayKey(zone));
+    const eased = health.total >= healthWeekDays;
     const sunday = addDays(week.monday, 6);
     const when = `${dayText(week.monday, { day: "numeric", month: "numeric" })} – ${dayText(sunday, { day: "numeric", month: "numeric" })}${week.monday === thisMonday ? ` (${t("fitnessWeekRunning")})` : ""}`;
+    const whenCell = node("td", {}, when);
+    whenCell.append(...healthMarks(health));
     const loadCell = node("td");
     const loadBox = node("div", { class: "fitness-week-load" });
     const track = node("div", { class: "fitness-zone-track" });
@@ -1166,12 +1207,12 @@ function renderWeeks(history, entries, settings) {
     const ramp = before == null || week.fitness == null ? null : week.fitness - before;
     const rampClass = ramp == null ? "" : ramp > 8 ? "is-worse" : ramp > 5 ? "is-middle" : "";
     row.append(
-      node("td", {}, when),
+      whenCell,
       node("td", {}, String(week.workouts)),
       node("td", {}, week.seconds ? formatDuration(week.seconds) : "—"),
-      ...(target ? [weekGoal(shownSports.reduce((sum, sport) => sum + goalOn(settings.sports[sport], "weeklyHours", week.monday) * 3600, 0), (goal) => targetCell(week.seconds, goal, week.monday === thisMonday, formatDuration))] : []),
+      ...(target ? [weekGoal(shownSports.reduce((sum, sport) => sum + goalOn(settings.sports[sport], "weeklyHours", week.monday) * 3600, 0), (goal) => targetCell(week.seconds, goal, week.monday === thisMonday, formatDuration, eased))] : []),
       node("td", {}, week.meters ? `${displayNumber(week.meters / 1000, 1)} km` : "—"),
-      ...(targetKm ? [weekGoal(goalOn(settings.sports[view.sport], "weeklyKm", week.monday) * 1000, (goal) => targetCell(week.meters, goal, week.monday === thisMonday, km))] : []),
+      ...(targetKm ? [weekGoal(goalOn(settings.sports[view.sport], "weeklyKm", week.monday) * 1000, (goal) => targetCell(week.meters, goal, week.monday === thisMonday, km, eased))] : []),
       node("td", {}, week.calories ? `${displayNumber(Math.round(week.calories))} kcal` : "—"),
       loadCell,
       node("td", { class: rampClass }, ramp == null ? "—" : Math.abs(ramp) < 0.05 ? "±0" : `${ramp > 0 ? "+" : ""}${displayNumber(ramp, 1)}`),
@@ -1193,6 +1234,7 @@ function renderRegularity(entries) {
     // The sets from Exercises, each day's one by one.
     mat: Object.entries(savedDefaults().routineLog ?? {}).flatMap(([day, sets]) => sets.map((set) => ({ day, style: set.style, minutes: set.minutes }))),
     today: todayKey(zone),
+    excuses: excuses(),
   });
   const { totals, weeks, strengthGoal } = result;
   const plural = (count) => t(`regWeeks_${count === 1 ? "one" : count >= 2 && count <= 4 ? "few" : "many"}`, { count });
@@ -1207,11 +1249,14 @@ function renderRegularity(entries) {
   );
   byId("fitnessRegularityWeeks").replaceChildren(...weeks.map((week) => {
     const cell = node("div", { class: `regularity-week${week.kept ? " is-kept" : ""}${week.running ? " is-running" : ""}` });
-    const tip = t("regWeekTitle", { week: weekNumber(week.monday), workouts: week.workouts, stretched: week.stretched, strength: week.strength }) + (week.mat ? t("regWeekMat", { count: week.mat, minutes: week.matMinutes }) : "");
+    const health = healthTexts(week.health);
+    // One icon fits beside the week on a phone: what took more days; the tooltip names both.
+    const icon = health.length ? excuseIcons[week.health.injury > week.health.illness ? "injury" : "illness"] : null;
+    const tip = t("regWeekTitle", { week: weekNumber(week.monday), workouts: week.workouts, stretched: week.stretched, strength: week.strength }) + (week.mat ? t("regWeekMat", { count: week.mat, minutes: week.matMinutes }) : "") + health.map(({ text }) => `\n${text}`).join("");
     const dots = node("span", { class: "regularity-dots" });
     for (let index = 0; index < (week.strengthTracked ? Math.max(strengthGoal, week.strength) : 0); index += 1) dots.append(node("span", { class: `regularity-dot${index < week.strength ? " is-done" : ""}` }));
     cell.append(
-      node("span", { class: "regularity-label" }, week.running ? t("planThisWeek") : String(weekNumber(week.monday))),
+      node("span", { class: "regularity-label" }, [week.running ? t("planThisWeek") : weekNumber(week.monday), ...(icon ? [icon] : [])].join(" ")),
       node("span", { class: "regularity-count" }, String(week.workouts)),
       node("span", { class: "regularity-stretched" }, week.stretchTracked ? `✓ ${week.stretched}` : ""),
       dots,

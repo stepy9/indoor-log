@@ -31,6 +31,35 @@ export function recentlyUnwell(excuses, today) {
   return Object.entries(excuses ?? {}).some(([day, excuse]) => day < today && day >= addDays(today, -7) && healthReasons.has(excuse.reason));
 }
 
+// The days of the week from monday, up to today, lost to illness and to injury: { illness, injury, total }.
+export function healthDays(excuses, monday, today) {
+  const days = { illness: 0, injury: 0, total: 0 };
+  for (let index = 0; index < 7; index += 1) {
+    const day = addDays(monday, index);
+    const reason = excuses?.[day]?.reason;
+    if (day > today || !healthReasons.has(reason)) continue;
+    days[reason] += 1;
+    days.total += 1;
+  }
+  return days;
+}
+
+// From this many days lost, a week is one of illness or injury: a low share of its target or a break is no failure.
+export const healthWeekDays = 4;
+
+// The spells of illness and injury within from to (both included), each of days in a row for one reason:
+// [{ reason, from, to }] oldest first.
+export function healthSpells(excuses, from, to) {
+  const spells = [];
+  const days = Object.keys(excuses ?? {}).filter((day) => day >= from && day <= to && healthReasons.has(excuses[day].reason)).sort();
+  for (const day of days) {
+    const last = spells.at(-1);
+    if (last && last.reason === excuses[day].reason && addDays(last.to, 1) === day) last.to = day;
+    else spells.push({ reason: excuses[day].reason, from: day, to: day });
+  }
+  return spells;
+}
+
 // The way back after illness or injury: the last spell of health excuses before today (days up to two apart count
 // as one spell). The volume comes back over half as many days as the spell had without a workout, three to fourteen,
 // from half of it on the first day up; the longer workout and the intensity wait a week at least, and never come

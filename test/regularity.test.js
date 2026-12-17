@@ -89,3 +89,16 @@ test("the sets from Exercises are counted by week and style, without deciding wh
   assert.equal(result.totals.matMinutes, 33);
   assert.equal(result.weeks.at(-2).kept, false);
 });
+
+test("regularity's streak passes over a week mostly ill, neither broken nor longer", () => {
+  const workouts = ["2026-10-27", "2026-11-03", "2026-11-17"].map((day) => ({ day, stretched: false }));
+  const ill = (days) => Object.fromEntries(days.map((day) => [day, { reason: "illness" }]));
+  const four = ["2026-11-09", "2026-11-10", "2026-11-11", "2026-11-12"];
+  const run = (excuses) => regularity({ workouts, strengthDays: [], today: "2026-11-19", strengthGoal: 0, excuses });
+  assert.equal(run({}).streak, 1);
+  assert.equal(run(ill(four.slice(1))).streak, 1);
+  const result = run(ill(four));
+  assert.equal(result.streak, 3);
+  assert.equal(result.weeks.at(-2).eased, true);
+  assert.equal(result.totals.kept, 3);
+});

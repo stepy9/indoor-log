@@ -10,6 +10,8 @@ export function excuses() {
   return savedDefaults().trainingExcuses ?? {};
 }
 
+export const excuseIcons = { illness: "🤒", injury: "🩹", fatigue: "😴", work: "💼", travel: "✈️", family: "👪", time: "⏰", rest: "🛋️", other: "💬" };
+
 // The excuse in words: the reason, or for "other" the words given.
 export function excuseText(excuse) {
   if (!excuse) return "";

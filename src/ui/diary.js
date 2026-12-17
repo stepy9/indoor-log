@@ -23,7 +23,7 @@ import { hoverTip, infoHint, richTip, tipOn } from "./info.js";
 import { sessionParts } from "./recovery.js";
 import { doneCards } from "./routine.js";
 import { anyTraining, hasTraining, scoreFor } from "./score.js";
-import { excuses, excuseText, openExcuse } from "./excuse.js";
+import { excuseIcons, excuses, excuseText, openExcuse } from "./excuse.js";
 import { goalFor, yearLine, yearProgress } from "../year-goal.js";
 
 // A workout's score as a small coloured number: green from 80, amber from 50, red below.
@@ -478,7 +478,6 @@ function sessionCard(kind, icon, title, meta, parts, hint = null) {
   calendarTip(card, { when: [what, meta].filter(Boolean).join(" · "), total: title, parts: parts.map((part) => ({ ...part, color })), list: true, hint: hint ? t(hint) : "" });
   return card;
 }
-const excuseIcons = { illness: "🤒", injury: "🩹", fatigue: "😴", work: "💼", travel: "✈️", family: "👪", time: "⏰", rest: "🛋️", other: "💬" };
 
 // Several sports at once: their distances do not add up, so the chart counts time and is split by sport.
 const mixedSports = () => view.sport === "all" && new Set(view.entries.map((entry) => entry.sport)).size > 1;

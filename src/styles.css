@@ -773,6 +773,8 @@ h2 { margin: 0; font-size: var(--fs-lg); line-height: 1.3; font-weight: 700; let
 .fitness-load-bar { fill: var(--line-strong); }
 .fitness-band-fresh { fill: var(--success); opacity: .07; }
 .fitness-band-over { fill: var(--danger); opacity: .07; }
+.fitness-band-health { fill: var(--muted); opacity: .16; }
+.fitness-band-icon { font-size: var(--fs-sm); text-anchor: middle; }
 .fitness-band-label { opacity: .75; font-size: var(--fs-xs); }
 .fitness-band-label.fitness-band-fresh { fill: var(--success); }
 .fitness-band-label.fitness-band-over { fill: var(--danger); }
@@ -807,6 +809,8 @@ h2 { margin: 0; font-size: var(--fs-lg); line-height: 1.3; font-weight: 700; let
 .fitness-table[hidden] { display: none; }
 .fitness-table td.is-better { color: var(--success); font-weight: 600; }
 .fitness-table td.is-worse { color: var(--danger-ink); font-weight: 600; }
+.fitness-table td.is-eased { color: var(--muted); }
+.fitness-week-health { margin-left: 8px; white-space: nowrap; }
 .fitness-week-load { display: flex; align-items: center; gap: 8px; min-width: 140px; }
 .fitness-week-load span { min-width: 36px; text-align: right; }
 .fitness-week-load .fitness-zone-track { flex: 1; }
@@ -1282,6 +1286,7 @@ input.is-invalid[aria-invalid="true"], input.is-invalid[aria-invalid="true"]:foc
   .card-table td { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding: 0; border: 0; color: var(--ink); text-align: left; white-space: normal; }
   .card-table td::before { content: attr(data-label); color: var(--muted); font-size: var(--fs-xs); font-weight: 600; }
   .card-table td:first-child { grid-column: 1 / -1; color: var(--ink); font-size: var(--fs-md); font-weight: 700; }
+  .card-table td:has(> .fitness-week-health) { display: block; }
   .card-table td:first-child::before, .card-table td[data-label=""]::before { content: none; }
   .card-table td[data-label=""]:empty { display: none; }
   .card-table td:has(> .link-button) { grid-column: 1 / -1; display: block; }

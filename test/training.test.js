@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { routeVideo } from "../src/kinomap-videos.js";
-import { comeback, weekRecap, periodSummary, kinomapIdFrom, kinomapVideoIdFrom, kinomapVideoLink, withAddedWorkouts, adherenceShare, dayStreak, defaultKinomapWorkouts, ftpFromTest, workoutFromName, fatigueByFeel, pickWorkouts, recentlyUnwell, routeSuggestions, setExcuse, workoutSuggestions, effortsInName, weekScore, lastMondays, logPlan, longestMinutesByWeek, plannedDay, scoreWorkout, timeInRange, testPart, planForName, defaultKinomapPlans, segmentsFromSteps, stepsFromSegments, stepsFromCreator, weekAdherence, zoneTwoTrend } from "../src/training.js";
+import { comeback, healthDays, healthSpells, weekRecap, periodSummary, kinomapIdFrom, kinomapVideoIdFrom, kinomapVideoLink, withAddedWorkouts, adherenceShare, dayStreak, defaultKinomapWorkouts, ftpFromTest, workoutFromName, fatigueByFeel, pickWorkouts, recentlyUnwell, routeSuggestions, setExcuse, workoutSuggestions, effortsInName, weekScore, lastMondays, logPlan, longestMinutesByWeek, plannedDay, scoreWorkout, timeInRange, testPart, planForName, defaultKinomapPlans, segmentsFromSteps, stepsFromSegments, stepsFromCreator, weekAdherence, zoneTwoTrend } from "../src/training.js";
 
 const plan = {
   usual: { minutes: 13 },
@@ -391,4 +391,26 @@ test("comeback: the volume over half the days without a workout, the intensity a
   assert.equal(comeback(short, "2026-12-07").days, 3);
   assert.equal(comeback({ ...short, "2026-12-08": { reason: "illness" } }, "2026-12-09").idle, 3);
   assert.equal(comeback(setExcuse({}, "2026-12-06", null, { reason: "work" }), "2026-12-07"), null);
+});
+
+test("a week's days lost to illness and injury, up to today and without the other reasons", () => {
+  let excuses = setExcuse({}, "2026-12-06", "2026-12-11", { reason: "illness" });
+  excuses = setExcuse(excuses, "2026-12-12", null, { reason: "injury" });
+  excuses = setExcuse(excuses, "2026-12-13", null, { reason: "work" });
+  assert.deepEqual(healthDays(excuses, "2026-12-07", "2026-12-17"), { illness: 5, injury: 1, total: 6 });
+  assert.deepEqual(healthDays(excuses, "2026-12-07", "2026-12-08"), { illness: 2, injury: 0, total: 2 });
+  assert.deepEqual(healthDays(undefined, "2026-12-07", "2026-12-17"), { illness: 0, injury: 0, total: 0 });
+});
+
+test("spells of illness and injury, split by a gap, by the reason and by the range", () => {
+  let excuses = setExcuse({}, "2026-11-29", "2026-12-02", { reason: "illness" });
+  excuses = setExcuse(excuses, "2026-12-03", null, { reason: "injury" });
+  excuses = setExcuse(excuses, "2026-12-04", null, { reason: "work" });
+  excuses = setExcuse(excuses, "2026-12-05", "2026-12-09", { reason: "illness" });
+  assert.deepEqual(healthSpells(excuses, "2026-11-30", "2026-12-07"), [
+    { reason: "illness", from: "2026-11-30", to: "2026-12-02" },
+    { reason: "injury", from: "2026-12-03", to: "2026-12-03" },
+    { reason: "illness", from: "2026-12-05", to: "2026-12-07" },
+  ]);
+  assert.deepEqual(healthSpells(undefined, "2026-11-30", "2026-12-07"), []);
 });
