@@ -2323,3 +2323,59 @@ body.is-exercises-page .app-nav button[aria-pressed="true"]:not(.app-nav-exercis
 .recovery-pace + .recovery-sound { margin-left: 0; }
 .recovery-pace.is-off { opacity: .45; filter: grayscale(1); }
 .recovery-sound { display: inline-grid; place-items: center; padding: 0; line-height: 1; }
+
+/* The player from a tablet up: the figure, the clock and the how-to large enough to follow from the mat. A tablet
+   gives it the whole screen, a computer a large window; on its side the figure stands left of the text, upright
+   above it. The phone's player (640px and less) stays as it is. */
+@media (min-width: 641px) {
+  .recovery-player { width: min(1180px, calc(100vw - 48px)); height: min(820px, calc(100dvh - 48px)); max-height: none; padding: 20px 24px 24px; overflow-y: auto; }
+  .recovery-player[open] { display: flex; flex-direction: column; }
+  .recovery-player:is(.is-intro, .is-done) { height: fit-content; max-height: calc(100dvh - 48px); }
+  .recovery-player > * { flex: none; }
+  .recovery-player-phase { min-height: 28px; font-size: var(--fs-xl); }
+  .recovery-player h2#recoveryPlayerName { font-size: clamp(24px, 4vmin, 36px); line-height: 1.2; }
+  .recovery-player-clock { margin: 12px 0; font-size: clamp(56px, 15vmin, 128px); }
+  .recovery-player-how { width: 100%; max-width: 60ch; margin-inline: auto; font-size: clamp(14px, 2.2vmin, 18px); }
+  .recovery-player-actions { width: min(100%, 440px); margin-inline: auto; }
+  .recovery-finish { width: min(100%, 440px); margin-inline: auto; }
+
+  /* The figure takes the height left over, each view drawn as large as fits. */
+  .recovery-player-figure:not([hidden]) { display: flex; flex: 1 1 0; gap: 12px; align-items: stretch; justify-content: center; min-width: 0; min-height: 0; }
+  .recovery-player-figure .recovery-view { display: flex; flex: 1 1 0; flex-direction: column; justify-content: center; min-width: 0; min-height: 0; }
+  .recovery-player-figure .recovery-view figcaption { font-size: var(--fs-base); }
+  .recovery-player-figure .recovery-figure-box { flex: 0 1 auto; justify-content: center; min-width: 0; min-height: 0; }
+  .recovery-player-figure .recovery-figure,
+  .recovery-player-figure.has-views .recovery-figure { flex: 0 1 auto; align-self: center; width: 100%; min-width: 0; height: auto; min-height: 0; max-height: 100%; aspect-ratio: 220 / 170; }
+  .recovery-player-figure .breath-pacer { align-self: center; width: min(60vw, 44vh, 420px); }
+
+  /* The opening page: the exercises as cards side by side, the start button always in sight under them. */
+  .recovery-player-intro:not([hidden]) { display: flex; flex: 0 1 auto; flex-direction: column; min-height: 0; }
+  .recovery-player-intro > * { flex: none; }
+  .recovery-player-intro h2 { font-size: var(--fs-2xl); }
+  .recovery-player-intro .field-note { max-width: 90ch; font-size: var(--fs-md); }
+  .recovery-intro-list { flex: 0 1 auto; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; min-height: 0; overflow-y: auto; }
+  .recovery-intro-item { flex-direction: column; padding: 12px; text-align: center; }
+  .recovery-intro-item .recovery-figure { width: min(100%, 190px); }
+  .recovery-intro-item .recovery-text { align-items: center; margin-top: auto; }
+  .recovery-intro-start { width: min(100%, 440px); margin-inline: auto; }
+}
+@media (min-width: 641px) and (max-width: 1100px), (min-width: 641px) and (pointer: coarse) {
+  .recovery-player, .recovery-player:is(.is-intro, .is-done) { width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; padding: max(20px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left)); border-radius: 0; }
+  .recovery-player-intro:not([hidden]) { flex: 1 1 auto; }
+  .recovery-intro-list { flex: 1 1 auto; align-content: start; }
+  .recovery-player.is-done #recoveryPlayerPhase { margin-top: auto; }
+  .recovery-player.is-done .recovery-finish { margin-bottom: auto; }
+}
+@media (min-width: 641px) and (orientation: landscape) {
+  .recovery-player[open]:not(.is-intro, .is-done) { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) repeat(6, auto) minmax(0, 1fr); column-gap: 32px; }
+  .recovery-player:not(.is-intro, .is-done) > * { grid-column: 2; }
+  .recovery-player:not(.is-intro, .is-done) > .recovery-player-head { grid-column: 1 / -1; grid-row: 1; }
+  .recovery-player:not(.is-intro, .is-done) > .recovery-player-figure { grid-column: 1; grid-row: 2 / -1; }
+  .recovery-player:not(.is-intro, .is-done) > .recovery-player-phase { grid-row: 3; }
+  .recovery-player:not(.is-intro, .is-done) > h2 { grid-row: 4; }
+  .recovery-player:not(.is-intro, .is-done) > .recovery-player-clock { grid-row: 5; }
+  .recovery-player:not(.is-intro, .is-done) > .recovery-player-how { grid-row: 6; }
+  .recovery-player:not(.is-intro, .is-done) > .recovery-player-video { grid-row: 7; }
+  .recovery-player:not(.is-intro, .is-done) > .recovery-player-actions { grid-row: 8; }
+  .recovery-player-figure.has-views { flex-direction: column; }
+}
