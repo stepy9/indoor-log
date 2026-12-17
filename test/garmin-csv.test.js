@@ -13,7 +13,7 @@ test("a day is read in the latest year not after today", () => {
 
 test("the HRV status export gives the nights' HRV", () => {
   const text = "﻿Datum,Noční VST,Základní,7denní průměr\n18 Lis,70ms,69ms - 86ms,68ms\n17 Lis,--,69ms - 86ms,70ms\n";
-  assert.deepEqual(parseGarminCsv(text, "2026-11-18"), { hrv: { "2026-11-18": 70 }, sleep: {}, restHeartRate: {}, skinTemp: {} });
+  assert.deepEqual(parseGarminCsv(text, "2026-11-18"), { hrv: { "2026-11-18": 70 }, sleep: {}, restHeartRate: {}, skinTemp: {}, respiration: {} });
 });
 
 test("the sleep export gives the sleep and the resting heart rate, not its 7-day HRV", () => {
@@ -25,6 +25,7 @@ test("the sleep export gives the sleep and the resting heart rate, not its 7-day
   assert.deepEqual(read.hrv, {});
   assert.equal(read.sleep["2026-11-18"], 7.38);
   assert.equal(read.restHeartRate["2026-11-18"], 47);
+  assert.equal(read.respiration["2026-11-18"], 12.33);
   assert.deepEqual(read.skinTemp, { "2026-11-18": 0.3, "2026-11-17": 0, "2026-11-16": -0.2 });
 });
 

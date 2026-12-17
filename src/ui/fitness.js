@@ -815,6 +815,7 @@ const bodySeries = [
   { key: "restHeartRate", unit: "bpm", color: "var(--compare-2)" },
   { key: "weight", unit: "kg", color: "var(--compare-1)" },
   { key: "skinTemp", unit: "°C", color: "var(--compare-5, var(--danger-ink))" },
+  { key: "respiration", unit: "/min", color: "var(--compare-6)" },
   { key: "load", unit: "TSS", color: "var(--subtle)" },
 ];
 const defaultBodySeries = ["hrv", "sleep"];
@@ -830,9 +831,9 @@ function seriesData(key, from, end, history, load) {
     const days = load.filter((day) => day.day >= from && day.day <= end && day.load > 0).map((day) => ({ day: day.day, value: day.load }));
     return { points: days, first: load.find((day) => day.load > 0)?.day ?? null };
   }
-  // The skin's temperature: its change each night, at or under zero too.
-  if (key === "skinTemp") {
-    const nights = (history.skinTemp ?? []).filter((record) => !record.deleted && Number.isFinite(record.value) && record.from && record.from !== "0000-00-00")
+  // The skin's temperature (its change each night, at or under zero too) and the breathing rate: the nights alone.
+  if (key === "skinTemp" || key === "respiration") {
+    const nights = (history[key] ?? []).filter((record) => !record.deleted && Number.isFinite(record.value) && record.from && record.from !== "0000-00-00")
       .map((record) => ({ day: record.from, value: record.value })).sort((a, b) => a.day.localeCompare(b.day));
     return { points: nights.filter((night) => night.day >= from && night.day <= end), first: nights[0]?.day ?? null };
   }
@@ -954,6 +955,10 @@ function bodyValueText(key, day, layout, series) {
   if (key === "skinTemp") {
     const night = series.points.find((item) => item.day === day);
     return night ? `${night.value > 0 ? "+" : ""}${displayNumber(night.value, 1)} °C` : "—";
+  }
+  if (key === "respiration") {
+    const night = series.points.find((item) => item.day === day);
+    return night ? `${displayNumber(night.value, 1)} ${t("perMinute")}` : "—";
   }
   if (key === "sleep") {
     const night = sleepOn(layout.history.sleep, day);

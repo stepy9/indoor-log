@@ -2,7 +2,7 @@ import { addDays } from "./diary.js";
 
 // The answers of Garmin's Personal API as an iOS shortcut leaves them in the clipboard: JSON objects one after
 // another, with anything between them (an empty answer is a day without data). Read for the same values as the
-// CSV files: { hrv, sleep, restHeartRate }, each { "YYYY-MM-DD": value }.
+// CSV files: { hrv, sleep, restHeartRate, respiration }, each { "YYYY-MM-DD": value }.
 
 // A file may come as rich text, its own braces bare and those of the content escaped, or in UTF-16, read here
 // with a zero after each letter.
@@ -49,7 +49,7 @@ function jsonObjects(text) {
 }
 
 export function parseGarminPaste(text, today) {
-  const result = { hrv: {}, sleep: {}, restHeartRate: {} };
+  const result = { hrv: {}, sleep: {}, restHeartRate: {}, respiration: {} };
   const put = (key, day, value) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day ?? "") || day > today || day < addDays(today, -3660)) return;
     if (Number.isFinite(value) && value > 0) result[key][day] = value;
@@ -57,6 +57,7 @@ export function parseGarminPaste(text, today) {
   for (const item of jsonObjects(plainText(String(text ?? "")))) {
     put("hrv", item.hrvSummary?.calendarDate, item.hrvSummary?.lastNightAvg);
     put("sleep", item.calendarDate, Math.round(item.sleepTimeSeconds / 36) / 100);
+    put("respiration", item.calendarDate, Math.round(item.averageRespirationValue * 100) / 100);
     put("restHeartRate", item.calendarDate, item.restingHeartRate);
   }
   return result;

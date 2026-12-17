@@ -1,7 +1,7 @@
 import { addDays } from "./diary.js";
 
 // The CSV files Garmin Connect exports from its health reports (HRV status, sleep, resting heart rate), read for
-// the values the app keeps day by day: { hrv, sleep, restHeartRate, skinTemp }, each { "YYYY-MM-DD": value }.
+// the values the app keeps day by day: { hrv, sleep, restHeartRate, skinTemp, respiration }, each { "YYYY-MM-DD": value }.
 // Each column is told by its header, in Czech or English; the other columns are left out.
 
 const columns = [
@@ -9,6 +9,7 @@ const columns = [
   { key: "sleep", match: /^(trvání|duration)$/i },
   { key: "restHeartRate", match: /^(klidový srdeční tep|klidový|resting heart rate|resting)$/i },
   { key: "skinTemp", match: /^(změna teploty pokožky|skin temp(erature)? change)$/i },
+  { key: "respiration", match: /^(dýchání|respiration)$/i },
 ];
 
 const months = {
@@ -65,7 +66,7 @@ function splitLine(line) {
 
 export function parseGarminCsv(text, today) {
   const lines = String(text ?? "").replace(/^﻿/, "").split(/\r?\n/).filter((line) => line.trim());
-  const result = { hrv: {}, sleep: {}, restHeartRate: {}, skinTemp: {} };
+  const result = { hrv: {}, sleep: {}, restHeartRate: {}, skinTemp: {}, respiration: {} };
   if (lines.length < 2) return result;
   const header = splitLine(lines[0]).map((cell) => cell.trim());
   const found = columns.map((column) => ({ ...column, index: header.findIndex((name) => column.match.test(name)) })).filter((column) => column.index > 0);
