@@ -65,6 +65,19 @@ export function parseGarminPaste(text, today) {
   return result;
 }
 
+// The activities among the answers (Garmin's list of them, an array), as [{ id, start: ms, seconds, hr, name, type }];
+// those without a heart rate or a time are left out, as no load can be told from them.
+export function parseGarminActivities(text, nowMs = Date.now()) {
+  return jsonObjects(plainText(String(text ?? ""))).flatMap((item) => {
+    if (!item.activityId || !item.startTimeGMT) return [];
+    const start = Date.parse(`${String(item.startTimeGMT).replace(" ", "T").replace(/Z$/, "")}Z`);
+    const seconds = Math.round(item.duration);
+    const hr = Math.round(item.averageHR);
+    if (!(start <= nowMs) || !(seconds >= 60) || !(hr > 30)) return [];
+    return [{ id: String(item.activityId), start, seconds, hr, name: String(item.activityName ?? ""), type: String(item.activityType?.typeKey ?? item.activityType ?? "") }];
+  });
+}
+
 // Only the days a history has no value for: what was entered by hand or from a file stays.
 export function missingDays(found, history) {
   return Object.fromEntries(Object.entries(found).map(([key, days]) => {

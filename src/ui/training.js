@@ -441,7 +441,7 @@ function todayCard(result, scored, fatigue, entries, settings) {
   if (excused[now]) main.append(node("p", { class: "training-today-done is-excused" }, t("trainingTodayExcused", { reason: excuseText(excused[now]) })));
   // A game outside the app today: asked whether it is on, then only said, with a way to change it.
   const gameToday = item?.status === "game";
-  for (const { id, name } of gameToday ? result.plan.games.on[now].filter((game) => !game.off) : []) {
+  for (const { id, name } of gameToday ? result.plan.games.on[now].filter((game) => !game.off && !result.plan.others.some((item) => item.day === now && item.sport === game.id)) : []) {
     const going = gameAnswer(now, id) === "go";
     const box = node("div", { class: "training-game" });
     const answer = (label, value, style = "outline-button") => {

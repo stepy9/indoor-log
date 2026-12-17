@@ -14,8 +14,8 @@ import { bodyHistory, goalOn, addFtpRecord, currentFtp, dismiss, dismissed, open
 import { addDays, dayKey, weekNumber } from "../diary.js";
 import { anyTraining, hasTraining, keepPlan, planLog } from "./score.js";
 import { excuses, swaps } from "./excuse.js";
-import { gameDays } from "../games.js";
-import { gameLog, gameSettings } from "./games.js";
+import { gameDays, withHardGames } from "../games.js";
+import { gameAnswers, gameSettings } from "./games.js";
 import { defaultKinomapWorkouts, comeback, healthReasons, pickWorkouts, recentlyUnwell, withAddedWorkouts } from "../training.js";
 import { regularity } from "../regularity.js";
 import { goalFor, yearProgress } from "../year-goal.js";
@@ -201,10 +201,13 @@ export function trainingPlan(entries, chosen = "all") {
   if (span.state === "ended") return null;
   // The games outside the app on their usual weekdays, from the day before this week to the end of the outlook.
   const outside = gameSettings();
-  const games = outside.length ? gameDays(outside, gameLog(), excuses(), addDays(mondayOf(todayKey(zone)), -1), outlookWeeks * 7 + 1) : null;
+  const gamesFrom = addDays(mondayOf(todayKey(zone)), -1);
+  const games = withHardGames(gameDays(outside, gameAnswers(entries), excuses(), gamesFrom, outlookWeeks * 7 + 1), settings.otherLoads.filter((item) => item.day >= gamesFrom));
   const plan = last ? nextStep({ workouts, games: games?.days ?? [], form: last.fitness - last.fatigue, ramp: last.fitness - (history.at(-8)?.fitness ?? last.fitness), ftp: currentFtp(settings, sport), today: todayKey(zone), focus, prefs: { ...planPrefs(settings, sport), start: span.period?.start ?? null }, lastFtpTest: lastFtpTyped(settings, sport), unwell: recentlyUnwell(excuses(), todayKey(zone)), hrvLow: hrvOn(hrvDays(bodyHistory().hrv), todayKey(zone))?.status === "low", shortSleep: (sleepOn(bodyHistory().sleep, todayKey(zone)) ?? Infinity) < shortSleepHours, illnessSigns: Boolean(illnessSigns(bodyHistory(), todayKey(zone))), comeback: comeback(excuses(), todayKey(zone), entries.map((entry) => dayKey(entry.startMs, zone))), goal: settings.sports[sport]?.goal?.day ?? null }) : null;
   if (!plan) return null;
   plan.games = games;
+  // Those Garmin recorded, with their load.
+  plan.others = settings.otherLoads;
   // A high sleep debt is only told, it holds nothing back.
   const debt = sleepDebtOn(bodyHistory(), todayKey(zone));
   plan.sleepDebt = debt >= highSleepDebt ? debt : null;

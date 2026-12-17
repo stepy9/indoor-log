@@ -72,6 +72,14 @@ export function heartRateLoad(entry, { maxHeartRate, restHeartRate }) {
   return (trimp / (60 * trimpWeight(thresholdReserve))) * 100;
 }
 
+// The same from an average heart rate alone, for an activity known only in sum; a few per cent under the one from
+// each second, as the hard moments weigh more than the average shows.
+export function averageHeartRateLoad(seconds, heartRate, { maxHeartRate, restHeartRate }) {
+  if (!(maxHeartRate > restHeartRate) || !(seconds > 0) || !(heartRate > 0)) return null;
+  const fraction = Math.min(1, Math.max(0, (heartRate - restHeartRate) / (maxHeartRate - restHeartRate)));
+  return (seconds / 3600) * (trimpWeight(fraction) / trimpWeight(thresholdReserve)) * 100;
+}
+
 // One sport's thresholds on the given moment (now by default): settings.sports[sport] holds them,
 // older settings kept one maximum heart rate and an FTP per sport.
 // Each value is the one in force on the moment's day (settings.history and each sport's history, see history.js);
@@ -235,6 +243,8 @@ export function activityLoad(entry, allSettings) {
 export const fitnessDays = 42;
 export const fatigueDays = 7;
 
+// settings.otherLoads: [{ day, load }] of what was done outside the app (see ui/games.js): it tires for every sport
+// alike, so it counts whichever sport's entries these are, from the first of their days on.
 export function loadHistory(entries, settings, timeZone, lastDay) {
   const byDay = new Map();
   for (const entry of entries) {
@@ -245,6 +255,7 @@ export function loadHistory(entries, settings, timeZone, lastDay) {
   }
   if (!byDay.size) return [];
   const first = [...byDay.keys()].sort()[0];
+  for (const { day, load } of settings.otherLoads ?? []) if (day >= first) byDay.set(day, (byDay.get(day) ?? 0) + load);
   const days = [];
   let fitness = 0;
   let fatigue = 0;

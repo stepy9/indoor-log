@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { answerGames, gameDays, isHoliday, isSchoolHoliday } from "../src/games.js";
+import { answerGames, countedGames, gameDays, gameOfActivity, withHardGames, withPlayed, isHoliday, isSchoolHoliday } from "../src/games.js";
 import { nextStep, nextWeekPlan, planRuleBreaks, weekChecklist, weekPlan } from "../src/plan.js";
 import { addDays, weekdayOf } from "../src/dates.js";
 
@@ -109,4 +109,36 @@ test("the week's list shows the game, or that it is off", () => {
 test("a hard workout swapped to the day after the game is warned about", () => {
   assert.deepEqual(planRuleBreaks([{ day: "2026-11-05", type: "intervals" }], null, true, ["2026-11-04"]), [{ day: "2026-11-05", rule: "afterGame" }]);
   assert.deepEqual(planRuleBreaks([{ day: "2026-11-05", type: "usual" }], null, true, ["2026-11-04"]), []);
+});
+
+test("an activity is told by the sport's name, or a team sport by its weekday", () => {
+  const of = (name, type, day = "2026-12-16") => gameOfActivity(floorball, { name, type }, day);
+  assert.equal(of("Brno - FLORBAL", "other", "2026-12-18"), "f");
+  assert.equal(of("Brno Hockey", "field_hockey"), "f");
+  assert.equal(of("Brno Hockey", "field_hockey", "2026-12-17"), null);
+  assert.equal(of("Brno Chůze", "walking"), null);
+  assert.equal(gameOfActivity([{ id: "x", name: "", days: [2] }], { name: "Chůze", type: "walking" }, "2026-12-16"), null);
+});
+
+test("one taken off or recorded beside a workout of the library does not count; one played counts as gone to", () => {
+  const start = Date.UTC(2026, 11, 16, 19);
+  const game = { start, seconds: 3385, hr: 140, name: "Florbal", sport: "f" };
+  const ride = (offset) => [{ startMs: start + offset, summary: { timerSeconds: 1200 } }];
+  assert.equal(countedGames({ 1: game }, []).length, 1);
+  assert.equal(countedGames({ 1: { ...game, off: true } }, []).length, 0);
+  assert.equal(countedGames({ 1: game }, ride(600_000)).length, 0);
+  assert.equal(countedGames({ 1: game }, ride(-7_200_000)).length, 1);
+  assert.deepEqual(withPlayed({ "2026-12-16|f": "skip" }, [game], () => "2026-12-16"), { "2026-12-16|f": "go" });
+});
+
+test("a hard game recorded on any weekday keeps the next day easy, a light one does not", () => {
+  const none = gameDays([], {}, {}, monday, 14);
+  const played = (load) => withHardGames(none, [{ day: "2026-11-06", load, sport: "f", name: "Florbal" }]);
+  assert.deepEqual(played(49).days, ["2026-11-06"]);
+  assert.deepEqual(played(20).days, []);
+  const today = "2026-11-07";
+  const plan = nextStep({ workouts, today, prefs: { lighterEvery: 0 }, games: played(49).days });
+  plan.games = played(49);
+  assert.equal(typesOf(weekPlan(plan, workouts, today, [5, 6]))["2026-11-07"], "usual");
+  assert.equal(withHardGames(gameDays(floorball, {}, {}, monday, 7), [{ day: "2026-11-04", load: 49, sport: "f", name: "Florbal" }]).on["2026-11-04"].length, 1);
 });

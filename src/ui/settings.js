@@ -26,9 +26,9 @@ import { defaultKinomapIds, defaultKinomapNotes, defaultKinomapPlans, defaultKin
 import { editWorkoutOnShow, workoutList } from "./workouts.js";
 import { withTip } from "./info.js";
 import { bodyStatus } from "../reminders.js";
-import { answerGame, gameList, gameSettings } from "./games.js";
+import { answerGame, gameList, gameSettings, otherLoads, takeActivities } from "./games.js";
 import { parseGarminCsv } from "../garmin-csv.js";
-import { missingDays, parseGarminPaste } from "../garmin-paste.js";
+import { missingDays, parseGarminActivities, parseGarminPaste } from "../garmin-paste.js";
 
 // The Settings dialog: general values, then one section per sport with its trainers, thresholds and zones.
 // Everything is saved as it is typed and lives with the other remembered settings, so a backup carries it.
@@ -160,7 +160,7 @@ export function settingsFor(entries) {
   const estimates = Object.fromEntries(sports.map((sport) => [sport, { ftp: ftpOn({ estimatedFtp }, sport, Date.now()) }]));
   // The maximum heart rate is the athlete's, so one serves every sport unless a sport sets its own.
   const generalMax = remembered().maxHeartRate || estimateMaxHeartRate(entries);
-  return {
+  const settings = {
     estimates: { ...estimates, maxHeartRate: estimateMaxHeartRate(entries), generalMax },
     estimatedFtp,
     timeZone: zone,
@@ -174,6 +174,8 @@ export function settingsFor(entries) {
       return [sport, { ...saved, typedMaxHeartRate: saved.maxHeartRate || null, maxHeartRate: saved.maxHeartRate || generalMax }];
     })),
   };
+  settings.otherLoads = otherLoads(entries, settings);
+  return settings;
 }
 
 // Suggestions the Analysis tab offers and the user takes or turns down; each turned down is not offered again.
@@ -682,20 +684,23 @@ function importedText(counts) {
   });
 }
 
+// The same with the games read from Garmin's activities.
+const importedAll = (counts, played) => [counts.length ? importedText(counts) : null, played.length ? t("garminGamesDone", { what: played.map((item) => `${item.name} ${formatDay(dayKey(item.start, zone), appState.language)}`).join(", ") }) : null].filter(Boolean).join(" ");
+
 // What the iOS shortcut left in Dropbox: read says there was something of Garmin's, wrote that a day was filled.
 // Either way a note says how it went; for a file not understood it shows how that starts.
 function takeGarminFile(text) {
   const found = parseGarminPaste(text, todayKey(zone));
   const missing = missingDays(found, savedHistory());
   const counts = daysFound(missing);
-  if (counts.length) {
-    importBodyValues(missing);
-    showToast(`Garmin: ${importedText(counts)}`, 6);
-  }
-  const read = daysFound(found).length > 0;
-  if (read && !counts.length) showToast(t("garminPasteNothingNew"), 6);
+  const activities = parseGarminActivities(text);
+  const played = takeActivities(activities);
+  if (counts.length) importBodyValues(missing);
+  if (counts.length || played.length) showToast(`Garmin: ${importedAll(counts, played)}`, 6);
+  const read = daysFound(found).length > 0 || activities.length > 0;
+  if (read && !counts.length && !played.length) showToast(t("garminPasteNothingNew"), 6);
   if (!read) showToast(t("garminFileUnread", { start: text.trim().slice(0, 30) || "–" }), 12, "!");
-  return { read, wrote: counts.length > 0 };
+  return { read, wrote: counts.length > 0 || played.length > 0 };
 }
 
 // The days without a game being typed, and for which of them (empty: all).
@@ -799,19 +804,20 @@ function garminBlock() {
       return;
     }
     const found = parseGarminPaste(text, todayKey(zone));
-    take(missingDays(found, savedHistory()), t(daysFound(found).length ? "garminPasteNothingNew" : "garminPasteNone"));
+    const activities = parseGarminActivities(text);
+    take(missingDays(found, savedHistory()), t(daysFound(found).length || activities.length ? "garminPasteNothingNew" : "garminPasteNone"), takeActivities(activities));
   });
   const say = (text) => Object.assign(message, { textContent: text, hidden: false });
   // Writes the values found and says what they were; without any it says why (none).
-  function take(found, none) {
+  function take(found, none, played = []) {
     const counts = daysFound(found);
-    if (!counts.length) {
+    if (!counts.length && !played.length) {
       say(none);
       return;
     }
     // As a restore: what was imported is where Cancel goes back to, as it came from a file.
-    importBodyValues(found);
-    garminMessage = importedText(counts);
+    if (counts.length) importBodyValues(found);
+    garminMessage = importedAll(counts, played);
     state.before = snapshot();
     changed();
   }

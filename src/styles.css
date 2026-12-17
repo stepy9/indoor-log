@@ -1958,6 +1958,8 @@ body.is-exercises-page .app-nav button[aria-pressed="true"]:not(.app-nav-exercis
    kind; on a phone's month a coloured tag with its icon, as an activity's shows its kilometres. */
 .diary-session { --kind: var(--session-mat); display: flex; flex-direction: column; gap: 1px; padding: 4px 6px; border-left: 4px solid var(--kind); border-radius: var(--radius-xs); background: var(--surface-2); }
 .diary-session.is-strength { --kind: var(--session-strength); }
+.diary-session.is-other { --kind: var(--compare-5); cursor: pointer; }
+.diary-session.is-off { opacity: .55; }
 .diary-session.is-breath { --kind: var(--session-breath); }
 .diary-session-name { overflow: hidden; font-size: var(--fs-sm); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .diary-session-meta { color: var(--muted); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }

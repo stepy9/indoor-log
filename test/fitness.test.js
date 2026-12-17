@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { criticalPower, ftpSuggestion, ftpTimeline, forSport, activityLoad, decoupling, estimateFtp, estimateMaxHeartRate, formState, formSummary, freshInDays, goalForecast, goalPlan, heartRateLoad, loadHistory, normalizedPower, powerCurve, weightOn, timeInZones, primaryBenefit, workKilojoules, aerobicEffect, withoutHeartRateDropouts, withCleanHeartRate, heartRateOf, trainingFocus, focusAdvice, recoveryNeed } from "../src/fitness.js";
+import { criticalPower, ftpSuggestion, ftpTimeline, forSport, activityLoad, decoupling, estimateFtp, estimateMaxHeartRate, formState, formSummary, freshInDays, goalForecast, goalPlan, heartRateLoad, averageHeartRateLoad, loadHistory, normalizedPower, powerCurve, weightOn, timeInZones, primaryBenefit, workKilojoules, aerobicEffect, withoutHeartRateDropouts, withCleanHeartRate, heartRateOf, trainingFocus, focusAdvice, recoveryNeed } from "../src/fitness.js";
 
 // A steady workout at 1 Hz: power and heart rate from the functions given, each of the second.
 function entry({ minutes = 60, power = () => 200, heartRate = () => 150, startMs = Date.UTC(2026, 9, 1, 8), sport = "cycling", laps = [] } = {}) {
@@ -327,4 +327,18 @@ test("recoveryNeed: nothing on an ordinary day or without today", () => {
   assert.equal(recoveryNeed([loadDay("2026-11-28", 40, 40, 40), loadDay("2026-11-29", 45, 40, 41), loadDay("2026-11-30", 0, 40, 42)], "2026-11-30"), null);
   assert.equal(recoveryNeed([loadDay("2026-11-29", 0, 40, 90)], "2026-11-30"), null);
   assert.equal(recoveryNeed([], "2026-11-30"), null);
+});
+
+test("an average heart rate gives the load of a steady workout, and loads from outside the app count from the first workout on", () => {
+  const limits = { maxHeartRate: 185, restHeartRate: 50 };
+  assert.ok(Math.abs(averageHeartRateLoad(3600, 150, limits) - heartRateLoad(entry({ minutes: 60 }), limits)) < 0.1);
+  assert.equal(Math.round(averageHeartRateLoad(3385, 140, limits)), 47);
+  assert.equal(averageHeartRateLoad(3600, 150, { maxHeartRate: null, restHeartRate: 50 }), null);
+  const settings = { ...limits, sports: {} };
+  const without = loadHistory([entry()], settings, "UTC", "2026-10-03");
+  const otherLoads = [{ day: "2026-09-01", load: 50 }, { day: "2026-10-02", load: 50 }];
+  const withOthers = loadHistory([entry()], { ...settings, otherLoads }, "UTC", "2026-10-03");
+  assert.equal(withOthers.length, without.length);
+  assert.equal(withOthers[1].load, 50);
+  assert.ok(withOthers[1].fatigue > without[1].fatigue);
 });

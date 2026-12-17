@@ -5,7 +5,7 @@ import { addDays, weekdayOf } from "./dates.js";
 // off by itself on Czech public holidays and over the summer and Christmas school holidays (both unless false).
 // Not every week has one either way, so each can be answered for a day, ahead or on it: log { "YYYY-MM-DD|id":
 // "go" | "skip" }, which wins over the holidays. Without an answer it counts as played, the careful side.
-// It only steers the plan; its load is not known here.
+// Its load comes from the activity Garmin has of it (see countedGames).
 export const gameKey = (day, id) => `${day}|${id}`;
 
 // Easter Sunday of a year (the Gregorian computus).
@@ -53,6 +53,45 @@ export function gameDays(games, log, excuses, from, count) {
     result.on[day] = items;
     (items.some((item) => !item.off) ? result.days : result.off).push(day);
   }
+  return result;
+}
+
+const plain = (text) => String(text ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+const teamSport = /hockey|floorball|soccer|football|basketball|volleyball|handball|rugby|lacrosse|team/;
+
+// Which of the sports an activity from Garmin is (its id), or null for none of them, a walk say: the one its name
+// has in it, else one usually on that weekday when Garmin calls it a team sport. day: the activity's day.
+export function gameOfActivity(games, { name, type }, day) {
+  const named = (games ?? []).find((game) => plain(game.name) && plain(name).includes(plain(game.name)));
+  if (named) return named.id;
+  return teamSport.test(type) ? (games ?? []).find((game) => game.days?.includes(weekdayOf(day)))?.id ?? null : null;
+}
+
+// Those played that count to the load: not taken off by hand, nor one that overlaps a workout of the library (the
+// same one recorded by the watch too). log: { id: { start, seconds, hr, name, sport, off } }; entries: the library's.
+export function countedGames(log, entries) {
+  return Object.entries(log ?? {}).filter(([, item]) => item?.start && !item.off).map(([id, item]) => ({ id, ...item }))
+    .filter((item) => !entries.some((entry) => entry.startMs < item.start + item.seconds * 1000 && item.start < entry.startMs + (entry.summary?.timerSeconds ?? 0) * 1000));
+}
+
+// The answers with each game played and recorded counted as gone to, whatever was said before it.
+export function withPlayed(log, played, dayOf) {
+  return { ...(log ?? {}), ...Object.fromEntries(played.map((item) => [gameKey(dayOf(item.start), item.sport), "go"])) };
+}
+
+// What was recorded as hard (a load of 40, some half an hour at the threshold, or more) is a game day whatever its
+// weekday, so the day after it is kept easy too; a light one (an easy run) only counts to the load.
+// games: gameDays' result; others: [{ day, load, sport, name }].
+export const hardGameLoad = 40;
+export function withHardGames(games, others) {
+  const result = { days: [...games.days], off: [...games.off], on: { ...games.on } };
+  for (const { day, load, sport, name } of others) {
+    if (!(load >= hardGameLoad)) continue;
+    if (!result.on[day]?.some((item) => item.id === sport)) result.on[day] = [...(result.on[day] ?? []), { id: sport, name, off: null }];
+    if (!result.days.includes(day)) result.days.push(day);
+    result.off = result.off.filter((item) => item !== day);
+  }
+  result.days.sort();
   return result;
 }
 

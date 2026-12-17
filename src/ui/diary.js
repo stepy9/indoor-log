@@ -16,6 +16,7 @@ import { hrvDays, hrvOn } from "../hrv.js";
 import { shortSleepHours, sleepDebtOn, sleepParts } from "../sleep.js";
 import { checkNumber, markField } from "./validate.js";
 import { feelLog, feelValues, setFeel } from "./feel.js";
+import { otherLog, setOtherOff } from "./games.js";
 import { kindsOfWeek, kmByKindByWeek, weekKmByKind } from "../plan.js";
 import { planLog, planStart } from "./score.js";
 import { hoverTip, infoHint, richTip, tipOn } from "./info.js";
@@ -175,11 +176,14 @@ export function plannedGuide(plan, sport, type) {
 }
 
 const gamesOn = (plan, day) => plan.games?.on[day] ?? [];
+// A game as Garmin recorded it: its minutes and load.
+const playedOn = (plan, day, id) => plan.others?.find((item) => item.day === day && item.sport === id);
+const playedText = (item) => [`${Math.round(item.seconds / 60)} min`, t("otherLoad", { load: Math.round(item.load) })];
 
 // A link for each game of the day, calling it off or putting it back; named when there are more.
 function gameButtons(plan, day, today, onGame) {
   const items = gamesOn(plan, day);
-  return items.map(({ id, name, off }) => {
+  return items.filter(({ id }) => !playedOn(plan, day, id)).map(({ id, name, off }) => {
     const label = t(off ? "gameBackOn" : day < today ? "gameWasNot" : "gameCallOff");
     const button = Object.assign(document.createElement("button"), { type: "button", className: "link-button diary-plan-why", textContent: items.length > 1 ? `${name}: ${label}` : label });
     button.addEventListener("click", () => onGame(day, off ? "go" : "skip", id));
@@ -203,13 +207,17 @@ export function drawPlanCard(card, result, { scores = null, withNextStep = false
     const when = Object.assign(document.createElement("span"), { className: "diary-plan-day", textContent: dayFormat(item.day, { weekday: "short", day: "numeric", month: "numeric" }) });
     const atGame = item.status === "game" || item.status === "gameOff";
     const excuse = item.status !== "done" && !atGame ? excused?.[item.day] : null;
+    if (atGame && gamesOn(plan, item.day).some(({ id }) => playedOn(plan, item.day, id))) {
+      row.classList.replace("is-game", "is-done");
+      mark.textContent = "✓";
+    }
     if (excuse) {
       row.classList.add("is-excused");
       mark.textContent = "–";
     }
     const text = item.status === "done"
       ? item.workouts.map((workout) => `${km(Math.round(workout.km * 10) / 10)} km · ${workout.ftpTest ? t("scoreAs_ftpTest") : kindLabel(workout.kind, sport)}`).join(", ")
-      : atGame ? gamesOn(plan, item.day).map(({ name, off }) => (off ? t(off === "answer" ? "gameOff" : `gameOff_${off}`, { name }) : name)).join(", ")
+      : atGame ? gamesOn(plan, item.day).map(({ id, name, off }) => (playedOn(plan, item.day, id) ? [name, ...playedText(playedOn(plan, item.day, id))].join(" · ") : off ? t(off === "answer" ? "gameOff" : `gameOff_${off}`, { name }) : name)).join(", ")
       : excuse ? excuseText(excuse) : item.status === "missed" ? t("planMissed") : planned(item.type);
     row.append(mark, when);
     // The scores in a column of their own after the day, empty on the days not ridden, so the text lines up.
@@ -460,14 +468,14 @@ const sportIcon = { rowing: "🚣", cycling: "🚴", running: "🏃" };
 // activity's, its stripe its kind's colour: the icon and the name, the length under it, the exercises in its tooltip
 // as an activity's, a row each with a dot in the kind's colour. kind: "strength", "mat" or "breath"; parts: the
 // exercises as { label, value }. On a phone's month only the icon shows.
-function sessionCard(kind, icon, title, meta, parts) {
+function sessionCard(kind, icon, title, meta, parts, hint = null) {
   const card = Object.assign(document.createElement("div"), { className: `diary-session is-${kind}` });
   const name = Object.assign(document.createElement("span"), { className: "diary-session-name" });
   name.append(Object.assign(document.createElement("span"), { className: "diary-session-icon", textContent: icon, ariaHidden: "true" }), Object.assign(document.createElement("span"), { className: "diary-session-title", textContent: ` ${title}` }));
   card.append(name, ...(meta ? [Object.assign(document.createElement("span"), { className: "diary-session-meta", textContent: meta })] : []));
-  const color = `var(--session-${kind})`;
-  const what = t(kind === "strength" ? "exercisesStrength" : kind === "breath" ? "routineStyle_breath" : "routineTitle");
-  calendarTip(card, { when: [what, meta].filter(Boolean).join(" · "), total: title, parts: parts.map((part) => ({ ...part, color })), list: true });
+  const color = kind === "other" ? "var(--compare-5)" : `var(--session-${kind})`;
+  const what = kind === "other" ? t("planStatus_game") : t(kind === "strength" ? "exercisesStrength" : kind === "breath" ? "routineStyle_breath" : "routineTitle");
+  calendarTip(card, { when: [what, meta].filter(Boolean).join(" · "), total: title, parts: parts.map((part) => ({ ...part, color })), list: true, hint: hint ? t(hint) : "" });
   return card;
 }
 const excuseIcons = { illness: "🤒", injury: "🩹", fatigue: "😴", work: "💼", travel: "✈️", family: "👪", time: "⏰", rest: "🛋️", other: "💬" };
@@ -933,6 +941,14 @@ function renderCalendar(range, entries) {
       cell.append(sessionCard("strength", "💪", t("exercisesStrength"), session?.rounds > 1 ? t("sessionRounds", { rounds: session.rounds }) : "", session?.parts ?? []));
     }
     for (const set of doneCards(day)) cell.append(sessionCard(set.breath ? "breath" : "mat", set.breath ? "🌬️" : "🧎", set.title, `${set.minutes} min`, set.parts));
+    // What was played outside the app, from Garmin: a click takes it out of the load, or back.
+    for (const [id, item] of Object.entries(otherLog()).filter(([, item]) => item?.start && dayKey(item.start, zone) === day)) {
+      const counted = settings.otherLoads.find((other) => other.id === id);
+      const card = sessionCard("other", "🏅", item.name, counted ? playedText(counted).join(" · ") : t("otherNotCounted"), [{ label: t("planTipHeart"), value: `${item.hr} bpm` }], item.off ? "otherCountBack" : counted ? "otherTakeOff" : null);
+      if (item.off || counted) card.addEventListener("click", () => { hideTooltip(); setOtherOff(id, !item.off); });
+      card.classList.toggle("is-off", !counted);
+      cell.append(card);
+    }
     // A day off with its reason, as said in the Training tab, so the calendar tells why it is empty.
     const excuse = !ridden.length ? excused[day] : null;
     if (excuse) {
