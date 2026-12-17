@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { kindsOfWeek, plannedKm, kmByKindByWeek, longTires, nextWeekPlan, weekKmByKind, planRuleBreaks, longestByWeek, mondayOf, nextStep, planStartDay, planPeriods, planSpan, steadyStartWatts, suggestedLevels, trainingDays, weekChecklist, weekPlan } from "../src/plan.js";
+import { kindsOfWeek, plannedKm, kmByKindByWeek, longTires, nextWeekPlan, planAdvice, weekKmByKind, planRuleBreaks, longestByWeek, mondayOf, nextStep, planStartDay, planPeriods, planSpan, steadyStartWatts, suggestedLevels, trainingDays, weekChecklist, weekPlan } from "../src/plan.js";
 
 // Four 2 km steady rows a week of about 11 minutes, from 6 October 2026, and an interval workout each week.
 function weeks(count, { km = 2, decoupling = 2, hardShare = 0.1 } = {}) {
@@ -528,4 +528,22 @@ test("nextStep back after illness: the day's share of the weeks before it, easy 
   assert.equal(full.intervals.max, 0);
   assert.equal(full.ftpTest.due, false);
   assert.deepEqual(full.outlook.slice(0, 2).map((week) => week.ftpTest), [false, true]);
+});
+
+test("the notes beside the plan do not contradict each other", () => {
+  const today = "2026-12-17";
+  const plan = (more = {}) => ({ holds: [], lighter: false, taper: null, tooHard: false, trimmed: { long: 0, intervals: 0 }, focus: "easy", comeback: null, games: { days: ["2026-12-18"] }, ...more, intervals: { max: 2, gameTook: false, ...more.intervals } });
+  // Two intervals are asked for only when the plan gives them.
+  assert.equal(planAdvice(plan(), today).focus, "easy");
+  assert.equal(planAdvice(plan({ intervals: { max: 1 } }), today).focus, null);
+  for (const hold of ["comeback", "unwell", "illnessSigns", "tired", "hrvLow", "shortSleep"]) assert.equal(planAdvice(plan({ holds: [hold] }), today).focus, null, hold);
+  // Nor is lengthening while something holds the distance.
+  assert.equal(planAdvice(plan({ focus: "intense", intervals: { max: 1 } }), today).focus, "intense");
+  assert.equal(planAdvice(plan({ focus: "intense", intervals: { max: 1 }, holds: ["ramp"] }), today).focus, null);
+  // Back after illness its own volume leads, and a game before the hard work is allowed is better skipped.
+  const back = planAdvice(plan({ holds: ["comeback", "hrvLow", "ramp"], comeback: { hard: "2026-12-21" }, lighter: true, trimmed: { long: 1, intervals: 0 } }), today);
+  assert.deepEqual(back, { lighter: false, holds: ["comeback", "hrvLowSick"], game: "easy", tooHard: false, trimmed: false, focus: null });
+  assert.equal(planAdvice(plan({ holds: ["comeback"], comeback: { hard: "2026-12-18" } }), today).game, "plain");
+  assert.equal(planAdvice(plan({ holds: ["hrvLow"], intervals: { max: 1, gameTook: true } }), today).game, "plain");
+  assert.equal(planAdvice(plan({ intervals: { max: 1, gameTook: true } }), today).game, "one");
 });

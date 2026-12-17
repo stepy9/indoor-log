@@ -301,6 +301,29 @@ export function nextStep({ workouts, form = 0, ramp = 0, ftp = null, today, focu
   };
 }
 
+// Which notes to show beside the plan, so that none asks for what another one, or the plan itself, rules out. An
+// illness (or its signs, or the way back) leads: what only holds the distance, or tells of a lighter or a trimmed
+// week, is left out then. The training focus is told only when the plan does as it says.
+// game: "easy" a hard game still ahead while only easy rides are allowed, "one" it took the second intervals.
+export function planAdvice(plan, today) {
+  const has = (...names) => names.some((name) => plan.holds.includes(name));
+  const sick = has("comeback", "unwell", "illnessSigns");
+  const noIntervals = sick || has("tired", "hrvLow", "shortSleep");
+  const focusFits = plan.focus === "easy" ? !noIntervals && plan.intervals.max >= 2
+    : !plan.holds.length && !plan.lighter && !plan.taper && plan.intervals.max === 1;
+  const nextMonday = addDays(mondayOf(today), 7);
+  const easyUntil = plan.comeback?.hard ?? nextMonday;
+  const gameAhead = (plan.games?.days ?? []).some((day) => day >= today && day < nextMonday && day < easyUntil);
+  return {
+    lighter: plan.lighter && !sick,
+    holds: sick ? plan.holds.filter((hold) => !["tired", "ramp", "drift", "shortSleep"].includes(hold)).map((hold) => (hold === "hrvLow" ? "hrvLowSick" : hold)) : plan.holds,
+    game: sick && gameAhead ? "easy" : plan.intervals.gameTook && !noIntervals ? "one" : "plain",
+    tooHard: plan.tooHard && !sick,
+    trimmed: !sick && Boolean(plan.trimmed?.long || plan.trimmed?.intervals),
+    focus: plan.focus && focusFits ? plan.focus : null,
+  };
+}
+
 // The weekdays trained on, Monday 0 to Sunday 6: those set by hand, or else the ones trained on at least twice
 // in the last four weeks, or else the commonest ones, as many as the usual workouts a week.
 export function trainingDays(workouts, today, chosen = null) {

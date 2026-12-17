@@ -3,7 +3,7 @@ import { planLevelText } from "./units.js";
 import { node } from "./dom.js";
 import { ftpRecords, weightRecords, activityLoad, estimateMaxHeartRate, ftpOn, ftpSourceOn, ftpSuggestion, curveDurations, decoupling, outputAtHeartRate, commonHeartRate, heartRateWindow, fatigueDays, fitnessDays, forSport, formState, formSummary, heartRateAt, freshInDays, goalForecast, goalPlan, weightOn, heartRateZones, loadHistory, powerCurve, powerZones, timeInZones, lapHeartRates, focusAdvice, trainingFocus } from "../fitness.js";
 import { bestTime, effortDistances, isFtpTest, workoutKind } from "../analysis.js";
-import { longestByWeek, nextStep, steadyCadence, steadyStartWatts, suggestedLevels, trainingDays, weekChecklist, weekPlan, planSpan, outlookWeeks } from "../plan.js";
+import { longestByWeek, nextStep, planAdvice, steadyCadence, steadyStartWatts, suggestedLevels, trainingDays, weekChecklist, weekPlan, planSpan, outlookWeeks } from "../plan.js";
 import { axisTicks, dayMs, mondayOf, noon, todayKey } from "../dates.js";
 import { bodyPoints } from "../reminders.js";
 import { hrvDays, hrvOn, hrvSeries } from "../hrv.js";
@@ -305,26 +305,27 @@ function comebackVolume({ day, days, idle, share, full }) {
 }
 
 // The games outside the app this week and what they change.
-function gameNotes(plan) {
+function gameNotes(plan, kind) {
   const week = mondayOf(todayKey(zone));
   const names = (plan.games?.days ?? []).filter((day) => mondayOf(day) === week).flatMap((day) => plan.games.on[day].filter((item) => !item.off).map((item) => item.name));
-  return names.length ? [t(plan.intervals.gameTook ? "nextGameOne" : "nextGame", { name: [...new Set(names)].join(", ") })] : [];
+  return names.length ? [t({ one: "nextGameOne", easy: "nextGameEasy", plain: "nextGame" }[kind], { name: [...new Set(names)].join(", ") })] : [];
 }
 
 // Why the plan holds back, or that this is a lighter week, as notes to show beside it.
 export function planNotes(plan) {
+  const advice = planAdvice(plan, todayKey(zone));
   return [
-    ...(plan.lighter ? [t("nextLighter")] : []),
+    ...(advice.lighter ? [t("nextLighter")] : []),
     ...(plan.taper ? [t(`nextTaper_${plan.taper}`, { day: dayText(plan.goal, { weekday: "short", day: "numeric", month: "numeric" }) })] : []),
-    ...plan.holds.map((hold) => t(`nextHold_${hold}`, hold === "comeback" ? { volume: comebackVolume(plan.comeback), hard: shortDay(plan.comeback.hard) } : undefined)),
-    ...gameNotes(plan),
+    ...advice.holds.map((hold) => t(`nextHold_${hold}`, hold === "comeback" ? { volume: comebackVolume(plan.comeback), hard: shortDay(plan.comeback.hard) } : undefined)),
+    ...gameNotes(plan, advice.game),
     ...(plan.sleepDebt ? [t("nextSleepDebt", { debt: sleepText(plan.sleepDebt) })] : []),
-    ...(plan.tooHard ? [t("nextTooHard")] : []),
-    ...(plan.trimmed?.long || plan.trimmed?.intervals ? [t("nextTrimmed", {
+    ...(advice.tooHard ? [t("nextTooHard")] : []),
+    ...(advice.trimmed ? [t("nextTrimmed", {
       km: plan.weekKm,
       what: [plan.trimmed.long ? t("nextTrimmedLong", { count: plan.trimmed.long }) : null, plan.trimmed.intervals ? t("nextTrimmedIntervals", { count: plan.trimmed.intervals }) : null].filter(Boolean).join(t("nextTrimmedAnd")),
     })] : []),
-    ...(plan.focus ? [t(`nextFocus_${plan.focus}`)] : []),
+    ...(advice.focus ? [t(`nextFocus_${advice.focus}`)] : []),
   ].map((text) => node("p", { class: "field-note fitness-next-note" }, text));
 }
 
