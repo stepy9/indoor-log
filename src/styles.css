@@ -2059,6 +2059,9 @@ body.is-exercises-page .app-nav button[aria-pressed="true"]:not(.app-nav-exercis
 .activity-step svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .activity-step .outline-button:disabled { pointer-events: none; }
 .activity-actions .settings-close { width: var(--control); height: var(--control); }
+.activity-actions > .activity-delete { width: 38px; height: var(--control); padding: 0; display: inline-flex; align-items: center; justify-content: center; color: var(--danger-ink); }
+.activity-actions > .activity-delete:hover { border-color: var(--danger-ink); }
+.activity-delete svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .activity-chart-card .panel-title-row { margin-bottom: 8px; }
 .activity-chart { display: block; width: 100%; height: auto; cursor: crosshair; touch-action: pan-y; user-select: none; }
 .activity-chart-figure { position: relative; }
