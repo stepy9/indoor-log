@@ -34,8 +34,8 @@ const view = {
   // "overlay" lays the selected activities over each other; "trend", the Progress tab, follows every filtered one over time.
   mode: "overlay",
   trendMetric: trendMetrics.includes(savedDefaults().trend?.metric) ? savedDefaults().trend.metric : "avgPower",
-  // How far back the trend reaches ("month", "quarter" or "year") and whether it shows each activity or a week's or month's value.
-  trendRange: ["month", "quarter"].includes(savedDefaults().trend?.range) ? savedDefaults().trend.range : "year",
+  // How far back the trend reaches ("month", "quarter", "half" or "year") and whether it shows each activity or a week's or month's value.
+  trendRange: ["month", "quarter", "half", "year"].includes(savedDefaults().trend?.range) ? savedDefaults().trend.range : "quarter",
   trendGroup: ["week", "month"].includes(savedDefaults().trend?.group) ? savedDefaults().trend.group : "activity",
   metric: "power",
   // "All" stacks the heart rate, pace, power and cadence under each other; the metric stays for the tables.
@@ -654,6 +654,7 @@ const trendSince = () => {
   const now = new Date();
   if (view.trendRange === "month") return new Date(now.getFullYear(), now.getMonth() - 1, now.getDate()).getTime();
   if (view.trendRange === "quarter") return new Date(now.getFullYear(), now.getMonth() - 3, now.getDate()).getTime();
+  if (view.trendRange === "half") return new Date(now.getFullYear(), now.getMonth() - 6, now.getDate()).getTime();
   return new Date(now.getFullYear() - 1, now.getMonth(), now.getDate()).getTime();
 };
 const trendEntries = () => {
