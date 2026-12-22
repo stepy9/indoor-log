@@ -1,11 +1,14 @@
 import { steps } from "./fitness.js";
 
 // Rowing technique: the distance each stroke carries the boat, speed × 60 / stroke rate, compared within one band of
-// stroke rates, since a higher rate always gives a shorter stroke. The first ten minutes, the warm-up, are left out.
+// stroke rates, since a higher rate always gives a shorter stroke. The warm-up is left out:
+// a fifth of the workout, at most ten minutes, so a short row keeps most of itself.
 
 // The bands from 18 SPM up, two strokes wide, the last open: [from, to) each.
 export const strokeBands = [[18, 20], [20, 22], [22, 24], [24, 26], [26, 28], [28, 30], [30, Infinity]];
 export const techniqueSkipSeconds = 600;
+export const techniqueSkipShare = 0.2;
+export const warmupSeconds = (total) => Math.min(techniqueSkipSeconds, total * techniqueSkipShare);
 // The fewest strokes in a band for a workout to count there, about a minute: a few strokes passing through do not.
 export const techniqueMinimumStrokes = 25;
 
@@ -17,7 +20,7 @@ export const bandText = ([from, to]) => (Number.isFinite(to) ? `${from}–${to}`
 export function strokeDistances(entry) {
   const { seconds = [], speed = [], cadence = [], power = [] } = entry.records ?? {};
   if (!seconds.length) return [];
-  const start = seconds[0] + techniqueSkipSeconds;
+  const start = seconds[0] + warmupSeconds(seconds.at(-1) - seconds[0]);
   const dts = steps(seconds);
   const sums = strokeBands.map(() => ({ meters: 0, strokes: 0, time: 0, power: 0, powerRate: 0 }));
   for (let index = 0; index < seconds.length; index += 1) {
