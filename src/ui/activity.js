@@ -217,11 +217,19 @@ function chart(entry, targets = null) {
     const right = index === 1;
     const target = targets?.[metric] ?? null;
     const mean = average ? averageOf(entry, metric) : null;
-    // The target stays in view even where the workout kept away from it.
-    const bounds = target ? target.range ?? [target.value, target.value] : [];
+    // Alone, the target stays in view even where the workout kept away from it. Two metrics are each centred on
+    // their average with the same room either side, so the lines lie over each other and their swings compare;
+    // the target is then cut at the chart's edge.
+    const bounds = target && !two ? target.range ?? [target.value, target.value] : [];
     const ys = points.map((point) => point.y);
     let low = Math.min(...ys, ...bounds);
     let high = Math.max(...ys, ...bounds);
+    if (two) {
+      const centre = ys.reduce((sum, value) => sum + value, 0) / ys.length;
+      const half = Math.max(high - centre, centre - low);
+      low = centre - half;
+      high = centre + half;
+    }
     if (high === low) high = low + 1;
     const span = high - low;
     low -= span * 0.05;
@@ -240,9 +248,11 @@ function chart(entry, targets = null) {
       into(grid, "text", { x: right ? width - pad.right + 6 : pad.left - 6, y: y(value) + 4, class: "activity-chart-label", "text-anchor": right ? "start" : "end", ...(two ? { style: `fill: ${color}` } : {}) },
         inverted ? formatDuration(value) : displayNumber(value, tick < 1 ? 1 : 0));
     }
+    const inside = (value) => Math.min(height - pad.bottom, Math.max(pad.top, value));
     if (target?.range) {
-      into(back, "rect", { x: pad.left, width: width - pad.left - pad.right, y: Math.min(y(target.range[0]), y(target.range[1])), height: Math.abs(y(target.range[0]) - y(target.range[1])), class: "activity-chart-target" });
-    } else if (target) {
+      const [from, to] = target.range.map((value) => inside(y(value)));
+      if (from !== to) into(back, "rect", { x: pad.left, width: width - pad.left - pad.right, y: Math.min(from, to), height: Math.abs(from - to), class: "activity-chart-target" });
+    } else if (target && inside(y(target.value)) === y(target.value)) {
       into(back, "line", { x1: pad.left, x2: width - pad.right, y1: y(target.value), y2: y(target.value), class: "activity-chart-target-line" });
     }
     into(lines, "path", { d: points.map((point, at) => `${at ? "L" : "M"}${x(point.x).toFixed(1)},${y(point.y).toFixed(1)}`).join(""), class: "activity-chart-line", style: `stroke: ${color}` });
@@ -250,7 +260,7 @@ function chart(entry, targets = null) {
     if (Number.isFinite(mean)) {
       into(lines, "line", { x1: pad.left, x2: width - pad.right, y1: y(mean), y2: y(mean), class: "activity-chart-average-line", style: `stroke: ${color}` });
       const text = metric === "cadence" ? valueText(mean, cadenceUnit(entry.sport), 0) : metricText(mean, metric, entry.sport);
-      const above = y(mean) - pad.top > 18;
+      const above = y(mean) - pad.top > 18 && !right;
       into(lines, "text", { x: width - pad.right - 4, y: above ? y(mean) - 6 : y(mean) + 15, class: "activity-chart-average-label", "text-anchor": "end", style: `fill: ${color}` }, `Ø ${text}`);
     }
     return { metric, points, y, color, target };
