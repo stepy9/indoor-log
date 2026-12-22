@@ -237,9 +237,10 @@ export function nextStep({ workouts, form = 0, ramp = 0, ftp = null, today, focu
   const longDone = thisWeek.filter((workout) => workout.kind === "steady" && workout.km >= long.fromKm - 0.05).length;
   const doneLong = longDone >= long.count;
   // The drive workout: once a week when set, as a hard day of its own; none on the way back after illness, in a week
-  // of the FTP test or the goal's, nor while something holds the hard days back.
+  // of the FTP test or the goal's, nor while something holds the hard days back. At most two hard days a week, the
+  // intervals first: a week of two interval workouts takes no drive workout.
   const drivesThisWeek = thisWeek.filter((workout) => workout.drive).length;
-  const driveMax = prefs.drivePerWeek > 0 && !sick && !ftpTest?.due && taper !== "final" ? 1 : 0;
+  const driveMax = prefs.drivePerWeek > 0 && !sick && !ftpTest?.due && taper !== "final" && intervalsMax < 2 ? 1 : 0;
   const drive = {
     max: driveMax,
     done: drivesThisWeek,
@@ -281,7 +282,7 @@ export function nextStep({ workouts, form = 0, ramp = 0, ftp = null, today, focu
     const intervalsCount = testWeek ? 0 : intervalsSet ? (fewer ? Math.min(1, prefs.intervalsPerWeek) : prefs.intervalsPerWeek) : fewer || focus === "intense" || gameIn(monday) ? 1 : 2;
     const goalInWeek = goalDay && goalDay >= monday && goalDay < addDays(monday, 7) ? goalDay : null;
     outlook.push({ monday, lighter: isLighter, taper: weekTaper, goal: goalInWeek, longMinutes: minutesOf(tenthUp(grownKm)), longCount: weekTaper === "final" ? 1 : index === 0 ? long.count : prefs.longPerWeek > 0 ? prefs.longPerWeek : 1, ftpTest: testWeek, intervals: intervalsCount,
-      drive: index === 0 ? driveMax : prefs.drivePerWeek > 0 && !testWeek && weekTaper !== "final" ? 1 : 0 });
+      drive: index === 0 ? driveMax : prefs.drivePerWeek > 0 && !testWeek && weekTaper !== "final" && intervalsCount < 2 ? 1 : 0 });
   }
 
   return {
@@ -476,7 +477,10 @@ export function nextWeekPlan(plan, workouts, today, days, excused = {}, swaps = 
   const game = plan.games?.days.some((day) => day >= monday && day < addDays(monday, 7));
   const most = plan.intervals.max ?? 1;
   const max = plan.intervals.set ? most : game ? Math.min(most, 1) : most + (plan.intervals.gameTook && most > 0 ? 1 : 0);
-  const ahead = { ...plan, longDone: 0, doneLong: false, ftpTest: null, intervals: { ...plan.intervals, max, done: 0, due: max > 0 }, drive: plan.drive ? { ...plan.drive, done: 0, due: plan.drive.max > 0 } : plan.drive };
+  // The drive workout as the outlook has it for next week (this week's when it has none), and none beside two
+  // interval workouts: they come first.
+  const nextDrive = (plan.outlook?.[1]?.drive ?? plan.drive?.max ?? 0) > 0 && max < 2;
+  const ahead = { ...plan, longDone: 0, doneLong: false, ftpTest: null, intervals: { ...plan.intervals, max, done: 0, due: max > 0 }, drive: plan.drive ? { ...plan.drive, done: 0, due: nextDrive } : plan.drive };
   return {
     plan: ahead,
     days: weekPlan(ahead, workouts, monday, days, excused, swaps),

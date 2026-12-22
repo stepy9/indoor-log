@@ -549,7 +549,7 @@ test("the notes beside the plan do not contradict each other", () => {
 });
 
 test("weekPlan lays a drive workout once a week when set, on a usual day away from the hard ones", () => {
-  const plan = nextStep({ workouts: weeks(5), today: "2026-11-09", prefs: { drivePerWeek: 1 } });
+  const plan = nextStep({ workouts: weeks(5), today: "2026-11-09", prefs: { drivePerWeek: 1, intervalsPerWeek: 1 } });
   assert.deepEqual(plan.drive, { max: 1, done: 0, due: true });
   const types = (days) => weekPlan(plan, weeks(5), "2026-11-09", days).map((item) => item.type);
   assert.deepEqual(types([0, 1, 3, 5]), ["usual", "intervals", "drive", "long"]);
@@ -558,11 +558,23 @@ test("weekPlan lays a drive workout once a week when set, on a usual day away fr
   assert.deepEqual(types([0, 2, 4]), ["intervals", "usual", "long"]);
   // Done this week: none more; not set: none at all; a drive ride is no interval workout.
   const ridden = weeks(5).concat({ day: "2026-11-09", km: 2, seconds: 1200, kind: "intervals", drive: true });
-  const after = nextStep({ workouts: ridden, today: "2026-11-10", prefs: { drivePerWeek: 1 } });
+  const after = nextStep({ workouts: ridden, today: "2026-11-10", prefs: { drivePerWeek: 1, intervalsPerWeek: 1 } });
   assert.equal(after.drive.due, false);
   assert.equal(after.intervals.done, 0);
   assert.equal(weekChecklist(after, ridden, "2026-11-10", [0, 1, 3, 5])[0].type, "drive");
   assert.equal(nextStep({ workouts: weeks(5), today: "2026-11-09" }).drive.max, 0);
   // Ill: none.
-  assert.equal(nextStep({ workouts: weeks(5), today: "2026-11-09", prefs: { drivePerWeek: 1 }, unwell: true }).drive.max, 0);
+  assert.equal(nextStep({ workouts: weeks(5), today: "2026-11-09", prefs: { drivePerWeek: 1, intervalsPerWeek: 1 }, unwell: true }).drive.max, 0);
+});
+
+test("a week of two interval workouts takes no drive workout: the intervals come first", () => {
+  const two = nextStep({ workouts: weeks(5), today: "2026-11-09", prefs: { drivePerWeek: 1, intervalsPerWeek: 2 } });
+  assert.equal(two.intervals.max, 2);
+  assert.equal(two.drive.max, 0);
+  assert.ok(two.outlook.every((week) => week.drive === 0 || week.intervals < 2));
+  assert.ok(!weekPlan(two, weeks(5), "2026-11-09", [0, 1, 2, 3, 4, 5, 6]).some((item) => item.type === "drive"));
+  assert.ok(!nextWeekPlan(two, weeks(5), "2026-11-09", [0, 1, 2, 3, 4, 5, 6]).days.some((item) => item.type === "drive"));
+  const one = nextStep({ workouts: weeks(5), today: "2026-11-09", prefs: { drivePerWeek: 1, intervalsPerWeek: 1 } });
+  assert.equal(one.drive.max, 1);
+  assert.equal(nextWeekPlan(one, weeks(5), "2026-11-09", [0, 1, 2, 3, 4, 5, 6]).days.filter((item) => item.type === "drive").length, 1);
 });
