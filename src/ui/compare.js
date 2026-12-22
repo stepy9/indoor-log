@@ -881,8 +881,11 @@ function renderTrendHover() {
   tooltip.style.left = `${left > chartBox.width / 2 ? left - tooltip.offsetWidth - 12 : left + 12}px`;
 }
 
-// Every point of the trend, newest first, with the change against the one before it.
+// Every point of the trend, newest first. A week or a month shows its change against the one before it;
+// an activity against the average of the five before it, so one hard or easy day does not swing the next row.
 // An activity's row opens it in the comparison; a week's or a month's row adds up its activities.
+const trendAverageOf = 5;
+
 function renderTrendTable() {
   const points = trendPoints();
   const metric = view.trendMetric;
@@ -890,20 +893,28 @@ function renderTrendTable() {
   const isTime = trendIsTime(metric, sport);
   const grouped = view.trendGroup !== "activity";
   const head = document.createElement("tr");
-  head.append(...[grouped ? t("trendPeriod") : t("libraryDate"), grouped ? t("diarySessions") : t("libraryName"), t("lapTime"), t("lapDistanceColumn"), trendLabel(metric, sport), t("trendChange")]
+  head.append(...[grouped ? t("trendPeriod") : t("libraryDate"), grouped ? t("diarySessions") : t("libraryName"), t("lapTime"), t("lapDistanceColumn"), trendLabel(metric, sport), t(grouped ? "trendChange" : "trendChangeAverage")]
     .map((title) => Object.assign(document.createElement("th"), { textContent: title })));
+  if (!grouped) head.lastChild.dataset.tip = t("trendChangeAverageTip", { count: trendAverageOf });
+  const earlier = [];
   let previous = null;
   const rows = points.map((point) => {
     const value = point.y;
     let change = "";
     let tone = "";
-    if (Number.isFinite(value) && Number.isFinite(previous)) {
-      const delta = value - previous;
+    const base = grouped ? previous : earlier.length ? earlier.reduce((sum, item) => sum + item, 0) / earlier.length : null;
+    if (Number.isFinite(value) && Number.isFinite(base)) {
+      const raw = value - base;
+      const delta = isTime ? Math.round(raw) : Number(raw.toFixed(twoDecimals(metric) ? 2 : 0));
       const better = metric === "avgHeartRate" || metric === "calories" ? null : isTime ? delta < 0 : delta > 0;
       change = `${delta > 0 ? "+" : delta < 0 ? "−" : "±"}${isTime ? formatDuration(Math.abs(delta)) : displayNumber(Math.abs(delta), twoDecimals(metric) ? 2 : 0)}`;
       tone = delta === 0 || better == null ? "" : better ? "is-better" : "is-worse";
     }
-    if (Number.isFinite(value)) previous = value;
+    if (Number.isFinite(value)) {
+      previous = value;
+      earlier.push(value);
+      if (earlier.length > trendAverageOf) earlier.shift();
+    }
     const row = document.createElement("tr");
     const entries = point.entries ?? [point.entry];
     const seconds = entries.reduce((sum, entry) => sum + (entry.summary.timerSeconds ?? 0), 0);
