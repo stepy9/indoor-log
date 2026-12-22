@@ -448,7 +448,7 @@ export function ftpFromTest(tests, typedFrom) {
 
 // The Kinomap creator's workouts made for the plan, by name; a sport's list starts from these until changed.
 export const defaultKinomapWorkouts = {
-  rowing: ["FTP test 5 min", "FTP test 20 min", "Intervaly 2x2 min", "Intervaly 3x2 min", "Intervaly 4x2 min", "Intervaly 5x2 min", "Intervaly 6x2 min", "Intervaly 7x2 min", "Intervaly 8x2 min", "Pyramida 1-2-3-2-1 min", "Progrese 30 min", "Technika tempo záběrů 20 min", "Síla záběru 30 min", "Minimální jízda 10 min"],
+  rowing: ["FTP test 5 min", "FTP test 20 min", "Intervaly 2x2 min", "Intervaly 3x2 min", "Intervaly 4x2 min", "Intervaly 5x2 min", "Intervaly 6x2 min", "Intervaly 7x2 min", "Intervaly 8x2 min", "Pyramida 1-2-3-2-1 min", "Progrese 30 min", "Technika tempo záběrů 20 min", "Síla záběru 20 min", "Síla záběru 30 min", "Minimální jízda 10 min"],
 };
 
 // The steps of the user's own Kinomap workouts, by name: Kinomap Creator keeps no types, nor a cadence for rowing,
@@ -510,6 +510,11 @@ export const defaultKinomapPlans = {
       step(240, 37, null, "warmup"), step(180, 37, 18, "active"), step(180, 37, 22, "active"), step(120, 37, 26, "active"), step(180, 37, 18, "active"),
       step(180, 37, 22, "active"), step(120, 37, 26, "active"),
     ],
+    "Síla záběru 20 min": [
+      step(180, 37, 22, "warmup"),
+      ...[1, 2, 3, 4].flatMap((effort) => [step(120, 55, 19, "active"), ...(effort < 4 ? [step(120, 30, 20, "recovery")] : [])]),
+      step(180, 37, 20, "cooldown"),
+    ],
     "Síla záběru 30 min": [
       step(300, 37, 22, "warmup"),
       ...[1, 2, 3, 4, 5].flatMap((effort) => [step(180, 55, 19, "active"), ...(effort < 5 ? [step(120, 30, 20, "recovery")] : [])]),
@@ -526,7 +531,7 @@ export const defaultKinomapIds = {
   rowing: {
     "FTP test 5 min": "86969", "FTP test 20 min": "86970", "Intervaly 2x2 min": "88445", "Intervaly 3x2 min": "88444", "Intervaly 4x2 min": "86981",
     "Intervaly 5x2 min": "86982", "Intervaly 6x2 min": "86983", "Intervaly 7x2 min": "86984", "Intervaly 8x2 min": "86985", "Pyramida 1-2-3-2-1 min": "86988",
-    "Progrese 30 min": "86989", "Technika tempo záběrů 20 min": "86991", "Síla záběru 30 min": "91454", "Minimální jízda 10 min": "86992",
+    "Progrese 30 min": "86989", "Technika tempo záběrů 20 min": "86991", "Síla záběru 20 min": "91456", "Síla záběru 30 min": "91454", "Minimální jízda 10 min": "86992",
   },
 };
 
@@ -558,7 +563,7 @@ export const kinomapLink = (id) => `https://www.kinomap.com/en-us/browse/workout
 
 // Workouts made for the plan after a sport's list may have been saved: added to a saved list when missing, before
 // its first interval workout, with their steps and notes (a saved one of the name kept).
-export const addedKinomapWorkouts = { rowing: ["Intervaly 2x2 min", "Intervaly 3x2 min", "Síla záběru 30 min"] };
+export const addedKinomapWorkouts = { rowing: ["Intervaly 2x2 min", "Intervaly 3x2 min", "Síla záběru 20 min", "Síla záběru 30 min"] };
 export function withAddedWorkouts(sport, names, plans, notes) {
   const added = (addedKinomapWorkouts[sport] ?? []).filter((name) => !names.includes(name));
   if (!added.length) return { names, plans, notes };
@@ -586,6 +591,7 @@ export const defaultKinomapNotes = {
     "Pyramida 1-2-3-2-1 min": "Pyramida: svižně 1-2-3-2-1 min, volně vždy stejně dlouho jako úsek před tím.\nRozlož síly: prostřední 3 min jeď tak, ať druhá půlka pyramidy jde stejně svižně.\nOdpor: úseky stupeň 11, odpočinky stupeň 5, rozjetí a vyjetí stupeň 6.\nCíl úseků zhruba 100–110 W (upřesní se po FTP testu).",
     "Progrese 30 min": "Stupňovaná jízda: většinu klidně v Z2, na konci postupně přidej.\nPrvních 22 min jako běžná jízda v Z2 (tep 127–141), pak 5 min na horní hraně Z2 a 3 min těsně nad ní.\nOdpor: stupeň 6, pak 7 a 8, vyjetí stupeň 5. Tempo záběrů klidné, výkon silou záběru.\nMísto běžné delší jízdy jednou za 1–2 týdny.",
     "Technika tempo záběrů 20 min": "Technika: lehce na stupni 6, mění se jen tempo záběrů (SPM v názvu úseku).\n18 SPM: dlouhý záběr, síla z nohou, pomalý návrat. 26 SPM: rychleji, ale ne trhaně.\nTep držet v Z2; když vyleze výš, zpomal tempo, ne sílu.\nMísto běžné jízdy jednou za 1–2 týdny.",
+    "Síla záběru 20 min": "Kratší silové záběry: 4 × 2 min na těžký odpor v pomalém tempu, síla z nohou. Na dny, kdy není čas na 30 minut.\nRozjetí 3 min; Technika na trenažéru před jízdou, když je čas.\nÚseky: stupeň 8, 18–20 záběrů/min. Trenažér W/záběr neukáže, hlídej watty: W/záběr = watty / tempo, cíl 5 a víc, tedy při 18 záběrech 90 W, při 19 záběrech 95 W, při 20 záběrech 100 W.\nKdyž watty nestačí, zatlač víc nohama; nezrychluj tempo.\nOdraz prudký s nataženými pažemi, návrat dopředu dvakrát pomaleji. Záda rovná, kříž netrhat.\nMezi úseky 2 min volně na stupni 5, vyjetí na stupni 6. Při bolesti zad nebo kolen stupeň 7 a o 2 záběry víc.",
     "Síla záběru 30 min": "Silové záběry: 5 × 3 min na těžký odpor v pomalém tempu, síla z nohou. Jednou týdně, ostatní jízdy klidné.\nNa začátek Technika na trenažéru (nohy, pak trup, pak paže), pak 5 min rozjetí.\nÚseky: stupeň 8, 18–20 záběrů/min. Trenažér W/záběr neukáže, hlídej watty: W/záběr = watty / tempo, cíl 5 a víc, tedy při 18 záběrech 90 W, při 19 záběrech 95 W, při 20 záběrech 100 W.\nKdyž watty nestačí, zatlač víc nohama; nezrychluj tempo.\nOdraz prudký s nataženými pažemi, návrat dopředu dvakrát pomaleji. Záda rovná, kříž netrhat.\nMezi úseky 2 min volně na stupni 5, vyjetí na stupni 6. Při bolesti zad nebo kolen stupeň 7 a o 2 záběry víc.\nV ostatních jízdách cíl 4,5 W/záběr: při 20 záběrech 90 W, při 22 záběrech 100 W.",
     "Minimální jízda 10 min": "Pro dny, kdy se nechce: 10 min úplně lehce na stupni 5.\nJde jen o to sednout si a udržet rutinu; tep klidně pod Z2.",
   },

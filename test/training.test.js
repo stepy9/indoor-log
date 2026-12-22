@@ -203,7 +203,7 @@ test("the plan's Kinomap workouts are picked from their names", () => {
   assert.equal(picked.ftpTestShort, "FTP test 5 min");
   assert.equal(picked.ftpTest, "FTP test 20 min");
   assert.equal(picked.minimal, "Minimální jízda 10 min");
-  assert.deepEqual(picked.extras, ["Pyramida 1-2-3-2-1 min", "Progrese 30 min", "Technika tempo záběrů 20 min", "Síla záběru 30 min"]);
+  assert.deepEqual(picked.extras, ["Pyramida 1-2-3-2-1 min", "Progrese 30 min", "Technika tempo záběrů 20 min", "Síla záběru 20 min", "Síla záběru 30 min"]);
   // Nine efforts planned and none made for them: none, and what to make.
   const missing = pickWorkouts(defaultKinomapWorkouts.rowing, { repeats: 9, minutes: 2 });
   assert.equal(missing.intervals, null);
@@ -286,13 +286,14 @@ test("the time in a range leaves out the warm-up and dropouts and comes as share
 
 test("withAddedWorkouts puts the interval workouts made since into a saved list, before its first intervals", () => {
   const { names, plans, notes } = withAddedWorkouts("rowing", ["FTP test 5 min", "Intervaly 4x2 min", "Moje"], { "Intervaly 3x2 min": [{ seconds: 1 }] }, {});
-  assert.deepEqual(names, ["FTP test 5 min", "Intervaly 2x2 min", "Intervaly 3x2 min", "Intervaly 4x2 min", "Moje", "Síla záběru 30 min"]);
+  assert.deepEqual(names, ["FTP test 5 min", "Intervaly 2x2 min", "Intervaly 3x2 min", "Intervaly 4x2 min", "Moje", "Síla záběru 20 min", "Síla záběru 30 min"]);
   assert.equal(plans["Intervaly 2x2 min"].filter((step) => step.intensity === "active").length, 2);
   assert.deepEqual(plans["Intervaly 3x2 min"], [{ seconds: 1 }]);
   assert.match(notes["Intervaly 3x2 min"], /3 × 2 min/);
   assert.equal(plans["Síla záběru 30 min"].filter((step) => step.intensity === "active").length, 5);
   assert.match(notes["Síla záběru 30 min"], /95 W/);
-  const full = ["Intervaly 2x2 min", "Intervaly 3x2 min", "Síla záběru 30 min"];
+  assert.equal(plans["Síla záběru 20 min"].reduce((sum, step) => sum + step.seconds, 0), 20 * 60);
+  const full = ["Intervaly 2x2 min", "Intervaly 3x2 min", "Síla záběru 20 min", "Síla záběru 30 min"];
   assert.equal(withAddedWorkouts("rowing", full, {}, {}).names, full);
 });
 
