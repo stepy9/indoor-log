@@ -573,10 +573,10 @@ h2 { margin: 0; font-size: var(--fs-lg); line-height: 1.3; font-weight: 700; let
 .trend-table tr.is-link { cursor: pointer; }
 
 .trend-ring { fill: none; stroke: var(--ink); stroke-width: 1.5; }
-.trend-table td:nth-child(2) { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trend-table td.is-name { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .trend-table td.is-better { color: var(--success); }
 .trend-table td.is-worse { color: var(--danger); }
-.trend-table th:nth-child(-n+2), .trend-table td:nth-child(-n+2) { text-align: left; }
+.trend-table .is-when, .trend-table .is-name { text-align: left; }
 .library-table th:nth-child(2), .library-table td:nth-child(2) { text-align: left; }
 .danger-link { color: var(--danger-ink); }
 .danger-link:hover { color: var(--danger); }
@@ -822,6 +822,7 @@ h2 { margin: 0; font-size: var(--fs-lg); line-height: 1.3; font-weight: 700; let
 .fitness-table td.is-worse { color: var(--danger-ink); font-weight: 600; }
 .fitness-table td.is-eased { color: var(--muted); }
 .fitness-week-health { margin-left: 8px; white-space: nowrap; }
+.trend-table .is-kind { text-align: left; }
 th.is-load { text-align: left; padding-left: 52px; }
 .fitness-week-load { display: flex; align-items: center; gap: 8px; min-width: 140px; }
 .fitness-week-load span { min-width: 36px; text-align: right; }
@@ -1124,8 +1125,8 @@ input.is-invalid[aria-invalid="true"], input.is-invalid[aria-invalid="true"]:foc
 @media (max-width: 640px) {
   #trendNote, #diaryPrevious { min-width: 0; white-space: normal; }
   .trend-table { width: 100%; }
-  .trend-table tr > :nth-child(3), .trend-table tr > :nth-child(4) { display: none; }
-  .trend-table tr > :nth-child(2) { max-width: 0; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .trend-table .is-extra, .trend-table .is-kind { display: none; }
+  .trend-table tr > .is-name { max-width: 0; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 
 /* Phones: the footer describing the app is left out, the bottom bar sits there. */

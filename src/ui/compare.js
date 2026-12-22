@@ -886,6 +886,8 @@ function renderTrendHover() {
 // steady), so one hard or easy day does not swing the next row.
 // An activity's row opens it in the comparison; a week's or a month's row adds up its activities.
 const trendAverageOf = 5;
+// The columns styled by name: the name cut on a phone, time and distance left out there.
+const trendCellClass = { 0: "is-when", 1: "is-name", 2: "is-extra", 3: "is-extra" };
 
 function renderTrendTable() {
   const points = trendPoints();
@@ -895,7 +897,8 @@ function renderTrendTable() {
   const grouped = view.trendGroup !== "activity";
   const head = document.createElement("tr");
   head.append(...[grouped ? t("trendPeriod") : t("libraryDate"), grouped ? t("diarySessions") : t("libraryName"), t("lapTime"), t("lapDistanceColumn"), trendLabel(metric, sport), t(grouped ? "trendChange" : "trendChangeAverage")]
-    .map((title) => Object.assign(document.createElement("th"), { textContent: title })));
+    .map((title, index) => Object.assign(document.createElement("th"), { textContent: title, className: trendCellClass[index] ?? "" })));
+  if (!grouped) head.cells[0].after(Object.assign(document.createElement("th"), { textContent: t("compareKind"), className: "is-kind" }));
   if (!grouped) head.lastChild.dataset.tip = t("trendChangeAverageTip", { count: trendAverageOf });
   const earlier = new Map();
   let previous = null;
@@ -926,10 +929,13 @@ function renderTrendTable() {
     const cells = grouped
       ? [groupTitle(point.from), String(entries.length), formatDuration(seconds), `${displayNumber(meters / 1000, 2)} km`, shown, change]
       : [shortDateTime(point.entry.startMs), point.entry.name, formatDuration(seconds), `${displayNumber(meters / 1000, 2)} km`, shown, change];
-    row.append(...cells.map((text, index) => Object.assign(document.createElement("td"), { textContent: text, className: index === 5 ? tone : index === 4 && point.record ? "is-record" : "" })));
+    row.append(...cells.map((text, index) => Object.assign(document.createElement("td"), { textContent: text, className: index === 5 ? tone : index === 4 && point.record ? "is-record" : trendCellClass[index] ?? "" })));
     if (point.record) row.cells[4].dataset.tip = t("trendRecord");
     if (!grouped && change) row.cells[5].dataset.tip = t("trendChangeAverageRow", { count: same.length, kind: kindLabel(kind, sport) });
     if (!grouped) {
+      const kindCell = Object.assign(document.createElement("td"), { className: "is-kind" });
+      kindCell.append(kindBadge(point.entry));
+      row.cells[0].after(kindCell);
       row.className = "is-link";
       row.addEventListener("click", () => openActivity(point.entry));
     }
