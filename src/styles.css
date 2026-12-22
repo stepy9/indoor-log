@@ -2400,3 +2400,22 @@ body.is-exercises-page .app-nav button[aria-pressed="true"]:not(.app-nav-exercis
   .recovery-player:not(.is-intro, .is-done) > .recovery-player-actions { grid-row: 8; }
   .recovery-player-figure.has-views { flex-direction: column; }
 }
+
+/* A hover tip that is not showing takes no room: hidden but laid out, the tips by the scores at a table's right edge
+   made the whole page scroll sideways. */
+.has-tip:not(:hover):not(:focus-visible) > .hover-tip-text { display: none; }
+
+/* The records' and the curve's activity is one line cut with an ellipsis (on the button: Safari puts none on a button cut by its cell), the curve's kept to its column on a tablet too. */
+@media (min-width: 641px) {
+  #fitnessRecords td:last-child .link-button, #fitnessRecordTimes td:last-child .link-button, #fitnessCurveTable td:last-child .link-button { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+  #fitnessRecords td:last-child, #fitnessRecordTimes td:last-child { text-overflow: clip; }
+  #fitnessRecords td:last-child .link-button:has(+ .field-note), #fitnessRecordTimes td:last-child .link-button:has(+ .field-note) { max-width: calc(100% - 7.5em); }
+  #fitnessCurveTable td:last-child { width: 40%; max-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+@media (min-width: 641px) and (max-width: 1100px) {
+  .fitness-records-pair { grid-template-columns: minmax(0, 1fr); }
+  #fitnessRecords, #fitnessRecordTimes { min-width: 0; }
+}
+
+/* The Training tab's week tables as cards on a phone; a column a week leaves empty (no note) shows no label. */
+@media (max-width: 640px) { .training-weeks.card-table td:empty { display: none; } }

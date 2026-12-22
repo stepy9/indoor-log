@@ -1,6 +1,6 @@
 import { cleanEntries } from "./entries.js";
 import { planLevelText } from "./units.js";
-import { node } from "./dom.js";
+import { labelCells, node } from "./dom.js";
 import { ftpRecords, weightRecords, activityLoad, estimateMaxHeartRate, ftpOn, ftpSourceOn, ftpSuggestion, curveDurations, decoupling, outputAtHeartRate, commonHeartRate, heartRateWindow, fatigueDays, fitnessDays, forSport, formState, formSummary, heartRateAt, freshInDays, goalForecast, goalPlan, weightOn, heartRateZones, loadHistory, powerCurve, powerZones, timeInZones, lapHeartRates, focusAdvice, trainingFocus } from "../fitness.js";
 import { bestTime, effortDistances, isFtpTest, workoutKind } from "../analysis.js";
 import { longestByWeek, nextStep, planAdvice, steadyCadence, steadyStartWatts, suggestedLevels, trainingDays, weekChecklist, weekPlan, planSpan, outlookWeeks } from "../plan.js";
@@ -1069,12 +1069,6 @@ function hrvLayers(series, xForKey, yFor, color) {
 // The activity a best came from: its name without the "Kinomap - " every conversion starts with, and its date kept on one line.
 const fromText = (entry) => `${(entry.name ?? sportLabel(entry.sport)).replace(/^Kinomap - /, "")} · ${dayText(dayKey(entry.startMs, zone)).replaceAll(" ", " ")}`;
 
-// Each cell carries its column's name, which a phone shows over the value when the table turns into cards.
-function labelCells(table) {
-  const labels = [...(table.tHead?.rows[0]?.cells ?? [])].map((cell) => cell.textContent);
-  for (const row of table.tBodies[0]?.rows ?? []) [...row.cells].forEach((cell, index) => { cell.dataset.label = labels[index] ?? ""; });
-}
-
 function renderCurveTable(curve, before, settings) {
   // Each best in W/kg by the weight on the day it was ridden.
   const weighed = weightRecords(settings).length > 0;
@@ -1094,8 +1088,7 @@ function renderCurveTable(curve, before, settings) {
     const from = node("td");
     from.append(link);
     const best = node("td", {}, `${point.value} W`);
-    if (point.record) best.append(" ", node("span", { class: "fitness-record" }, t("fitnessRecord")));
-    row.append(node("td", {}, durationText(point.duration)), best, ...(weighed ? [node("td", {}, ((kg) => (kg ? displayNumber(point.value / kg, 2) : "—"))(weightOn(settings, point.entry.startMs)))] : []), ...(hasBefore ? [node("td", {}, old ? `${old} W` : "—"), changeCell] : []), from);
+    row.append(node("td", {}, durationText(point.duration)), best, ...(weighed ? [node("td", {}, ((kg) => (kg ? displayNumber(point.value / kg, 2) : "—"))(weightOn(settings, point.entry.startMs, { orFirst: true })))] : []), ...(hasBefore ? [node("td", {}, old ? `${old} W` : "—"), changeCell] : []), from);
     return row;
   });
   table.replaceChildren(node("thead"), node("tbody"));
@@ -1512,6 +1505,8 @@ function renderDecoupling(entries, settings) {
   });
   table.replaceChildren(node("thead"), node("tbody"));
   table.tHead.append(head);
+  const labels = [...head.cells].map((cell) => cell.textContent);
+  for (const row of body) [...row.cells].forEach((cell, index) => { cell.dataset.label = labels[index]; });
   renderLimited(table.tBodies[0], body, "fitness:decoupling", { step: 15 });
 }
 

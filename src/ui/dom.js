@@ -28,3 +28,9 @@ export function downloadFile(blob, filename) {
     URL.revokeObjectURL(url);
   }, 1000);
 }
+
+// Each cell carries its column's name, which a phone shows over the value when the table turns into cards.
+export function labelCells(table) {
+  const labels = [...(table.tHead?.rows[0]?.cells ?? [])].map((cell) => cell.textContent);
+  for (const row of table.tBodies[0]?.rows ?? []) [...row.cells].forEach((cell, index) => { cell.dataset.label = labels[index] ?? ""; });
+}

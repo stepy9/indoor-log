@@ -1,6 +1,6 @@
 import { cleanEntries } from "./entries.js";
 import { mean } from "../stats.js";
-import { node, svgNode } from "./dom.js";
+import { labelCells, node, svgNode } from "./dom.js";
 import { dayMs, noon, todayKey } from "../dates.js";
 import { dayRich, drillsBlock, routineBlock, routineLog } from "./routine.js";
 import { sessionRich, strengthBlock, strengthLog, stretchBlock, warmupBlock, warmupLog } from "./recovery.js";
@@ -90,7 +90,7 @@ function adherenceCard(sport, workouts, log) {
     card.append(node("p", { class: "field-note" }, t("trainingNoLog")));
     return card;
   }
-  const table = node("table", { class: "laps-table training-weeks" });
+  const table = node("table", { class: "laps-table training-weeks card-table" });
   const headRow = node("tr");
   headRow.append(...["trainingWeek", "trainingDays", "trainingLong", "trainingIntervals", "trainingScore"].map((key) => node("th", {}, t(key))));
   table.append(node("thead"), node("tbody"));
@@ -111,6 +111,7 @@ function adherenceCard(sport, workouts, log) {
     row.append(scoreCell);
     table.tBodies[0].append(row);
   }
+  labelCells(table);
   card.append(table, infoHint(t("trainingWeeksNote")));
   return card;
 }
@@ -517,7 +518,7 @@ function todayCard(result, scored, fatigue, entries, settings) {
 function outlookCard(plan) {
   const card = node("section", { class: "card training-outlook" });
   card.append(node("span", { class: "field-label" }, t("trainingOutlook")));
-  const table = node("table", { class: "laps-table training-weeks" });
+  const table = node("table", { class: "laps-table training-weeks card-table" });
   const headRow = node("tr");
   headRow.append(...["trainingWeek", "trainingLong", "trainingIntervals", "trainingOutlookNote"].map((key) => node("th", {}, t(key))));
   table.append(node("thead"), node("tbody"));
@@ -538,6 +539,7 @@ function outlookCard(plan) {
     );
     table.tBodies[0].append(row);
   });
+  labelCells(table);
   card.append(table, infoHint(t("trainingOutlookInfo")));
   return card;
 }

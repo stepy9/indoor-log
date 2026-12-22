@@ -640,17 +640,19 @@ function planTile(entry, settings) {
   const approx = scored?.approx ? t("scoreApprox") : null;
   const sub = [same ? null : scored ? t("activityScoredAs", { as: t(`scoreAs_${scored.as ?? "none"}`) }) : t("scoreNone"), approx].filter(Boolean).join(" · ");
   if (sub) tile.append(element("span", "diary-tile-change activity-tile-sub", sub));
+  // The reason it went easier shows once, on the button under the ticks that changes it.
+  const day = dayKey(entry.startMs, zone);
+  const given = excuses()[day];
+  const eased = t("scoreEased", { why: "" });
   if (scored) {
     const list = element("ul", "activity-plan-parts");
-    list.append(...partsText(scored).split(" · ").filter((part) => part && part !== approx).map((part) => {
+    list.append(...partsText(scored).split(" · ").filter((part) => part && part !== approx && !(given && part.startsWith(eased))).map((part) => {
       const mark = part[0];
       return element("li", mark === "✓" ? "is-good" : mark === "✗" ? "is-poor" : mark === "~" ? "is-fair" : "", part);
     }));
     tile.append(list);
   }
   // Why it went easier (illness, fatigue), which the score then takes into account: asked here, by the workout.
-  const day = dayKey(entry.startMs, zone);
-  const given = excuses()[day];
   const why = element("button", "link-button activity-plan-why", given ? `${t("excuseGiven")}: ${excuseText(given)}` : t("easedAsk"));
   why.type = "button";
   why.addEventListener("click", () => openExcuse(day, settingsChanged));
