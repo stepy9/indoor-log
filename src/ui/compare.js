@@ -882,7 +882,8 @@ function renderTrendHover() {
 }
 
 // Every point of the trend, newest first. A week or a month shows its change against the one before it;
-// an activity against the average of the five before it, so one hard or easy day does not swing the next row.
+// an activity against the average of the five before it of the same kind (intervals with intervals, steady with
+// steady), so one hard or easy day does not swing the next row.
 // An activity's row opens it in the comparison; a week's or a month's row adds up its activities.
 const trendAverageOf = 5;
 
@@ -896,13 +897,15 @@ function renderTrendTable() {
   head.append(...[grouped ? t("trendPeriod") : t("libraryDate"), grouped ? t("diarySessions") : t("libraryName"), t("lapTime"), t("lapDistanceColumn"), trendLabel(metric, sport), t(grouped ? "trendChange" : "trendChangeAverage")]
     .map((title) => Object.assign(document.createElement("th"), { textContent: title })));
   if (!grouped) head.lastChild.dataset.tip = t("trendChangeAverageTip", { count: trendAverageOf });
-  const earlier = [];
+  const earlier = new Map();
   let previous = null;
   const rows = points.map((point) => {
     const value = point.y;
     let change = "";
     let tone = "";
-    const base = grouped ? previous : earlier.length ? earlier.reduce((sum, item) => sum + item, 0) / earlier.length : null;
+    const kind = grouped ? null : workoutKind(point.entry);
+    const same = earlier.get(kind) ?? [];
+    const base = grouped ? previous : same.length ? same.reduce((sum, item) => sum + item, 0) / same.length : null;
     if (Number.isFinite(value) && Number.isFinite(base)) {
       const raw = value - base;
       const delta = isTime ? Math.round(raw) : Number(raw.toFixed(twoDecimals(metric) ? 2 : 0));
@@ -912,8 +915,7 @@ function renderTrendTable() {
     }
     if (Number.isFinite(value)) {
       previous = value;
-      earlier.push(value);
-      if (earlier.length > trendAverageOf) earlier.shift();
+      if (!grouped) earlier.set(kind, [...same, value].slice(-trendAverageOf));
     }
     const row = document.createElement("tr");
     const entries = point.entries ?? [point.entry];
@@ -926,6 +928,7 @@ function renderTrendTable() {
       : [shortDateTime(point.entry.startMs), point.entry.name, formatDuration(seconds), `${displayNumber(meters / 1000, 2)} km`, shown, change];
     row.append(...cells.map((text, index) => Object.assign(document.createElement("td"), { textContent: text, className: index === 5 ? tone : index === 4 && point.record ? "is-record" : "" })));
     if (point.record) row.cells[4].dataset.tip = t("trendRecord");
+    if (!grouped && change) row.cells[5].dataset.tip = t("trendChangeAverageRow", { count: same.length, kind: kindLabel(kind, sport) });
     if (!grouped) {
       row.className = "is-link";
       row.addEventListener("click", () => openActivity(point.entry));
