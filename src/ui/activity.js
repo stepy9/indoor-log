@@ -12,10 +12,13 @@ import { saveDefaults, savedDefaults, settingsChanged } from "./preferences.js";
 import { bestAverage, bestTime, effortDistances, lapValue, paceFrom, series, downsample, workoutKind } from "../analysis.js";
 import { deleteEntry, listEntries, saveEntries } from "../library.js";
 import { sameWorkoutHistory } from "../same-workout.js";
-import { activityLoad, aerobicEffect, benefitGroup, decoupling, forSport, primaryBenefit, workKilojoules } from "../fitness.js";
+import { activityLoad, aerobicEffect, benefitGroup, decoupling, formState, forSport, loadHistory, primaryBenefit, workKilojoules } from "../fitness.js";
+import { hrvDays, hrvOn } from "../hrv.js";
+import { shortSleepHours, sleepDebtOn } from "../sleep.js";
+import { bodyHistory } from "./settings.js";
 import { addDays, dayKey, dayMs, mondayOf } from "../dates.js";
 import { hasTraining, planLog, scoreFor, steadyTargets } from "./score.js";
-import { scoreBadge } from "./diary.js";
+import { scoreBadge, sleepText } from "./diary.js";
 import { trainingPlan, zoneGroups } from "./fitness.js";
 import { partsText } from "./training.js";
 import { showToast } from "./toast.js";
@@ -38,9 +41,11 @@ const longDate = (ms) => new Intl.DateTimeFormat(locale(), {
 
 
 // The metrics the activity has data for, in the order the chart offers them.
-const metricsOf = (entry) => ["power", "pace", "heartRate", "cadence"].filter((metric) => {
-  const field = { power: "power", pace: "speed", heartRate: "heartRate", cadence: "cadence" }[metric];
-  return (entry.records?.[field] ?? []).some((value) => Number.isFinite(value) && value > 0);
+const metricsOf = (entry) => ["power", "pace", "heartRate", "cadence", "stroke"].filter((metric) => {
+  const has = (field) => (entry.records?.[field] ?? []).some((value) => Number.isFinite(value) && value > 0);
+  // The stroke's length from the speed and the stroke rate, rowing only.
+  if (metric === "stroke") return entry.sport === "rowing" && has("speed") && has("cadence");
+  return has({ power: "power", pace: "speed", heartRate: "heartRate", cadence: "cadence" }[metric]);
 });
 
 // The benefit with its group in brackets, unless its name says the group already ("Anaerobic capacity", not "… (Anaerobic)").
@@ -74,6 +79,7 @@ function tiles(entry, settings) {
     [t("activityHeart"), pair(summary.avgHeartRate, summary.maxHeartRate, "bpm"),
       max > 0 ? pair(...[summary.avgHeartRate, summary.maxHeartRate].map((value) => (Number.isFinite(value) ? (value / max) * 100 : null)), "% max") : null],
     [t("compareAvgCadence"), valueText(summary.avgCadence, cadenceUnit(sport))],
+    [t("activityStroke"), strokeLength(entry) ? `${displayNumber(strokeLength(entry), 2)} m` : null],
     [t("compareCalories"), valueText(summary.calories, "kcal")],
     [t("compareWork"), valueText(workKilojoules(entry), "kJ")],
     [t("activityLoad"), loadText(entry, settings)],
@@ -115,6 +121,7 @@ function warmupEnd(entry) {
 // The average the dashed line marks: the pace from the distance over the time, the heart rate after the first
 // 3 minutes (as the time in the plan's band is), the others over the whole workout.
 function averageOf(entry, metric) {
+  if (metric === "stroke") return strokeLength(entry);
   if (metric === "pace") return paceFrom(entry.summary.timerSeconds > 0 ? entry.summary.distance / entry.summary.timerSeconds : null, entry.sport);
   const end = entry.records.seconds.at(-1) || 0;
   const from = metric === "heartRate" && end > 360 ? 180 : 0;
@@ -352,6 +359,72 @@ function targetText(target, metric, sport) {
   return [t("activityTarget", { range }), shares && t("activityTargetShares", { inside: percent(shares.inside), below: percent(shares.below), above: percent(shares.above) })].filter(Boolean).join(" · ");
 }
 
+// The metres a stroke carried the boat on average: the distance over the strokes (stroke rate × time). Rowing only.
+function strokeLength(entry) {
+  const { summary } = entry;
+  if (entry.sport !== "rowing" || !(summary.distance > 0) || !(summary.avgCadence > 0) || !(summary.timerSeconds > 0)) return null;
+  return summary.distance / ((summary.avgCadence * summary.timerSeconds) / 60);
+}
+
+// How the day began, from what Garmin's shortcut (or the diary) gave for it: the HRV with how its week stood, the
+// night's sleep with the debt of the week, the resting heart rate against the 30 days before, and the form before
+// the day's workouts as the fitness page counts it. Explains a day that went heavy. Null with none of them.
+function readinessCard(entry, settings) {
+  const day = dayKey(entry.startMs, zone);
+  const body = bodyHistory();
+  const exact = (list) => (list ?? []).find((record) => !record.deleted && record.from === day && record.value > 0)?.value ?? null;
+  const items = [];
+  const hrv = exact(body.hrv);
+  if (hrv) {
+    const standing = hrvOn(hrvDays(body.hrv), day)?.status;
+    items.push([t("body_hrv"), `${displayNumber(hrv)} ms`, standing ? t(`hrvStatus_${standing}`) : null, standing === "low" ? "is-worse" : ""]);
+  }
+  const sleep = exact(body.sleep);
+  if (sleep) {
+    const debt = sleepDebtOn(body, day);
+    items.push([t("body_sleep"), sleepText(sleep), debt ? t("sleepDebt", { debt: sleepText(debt) }) : null, sleep < shortSleepHours ? "is-worse" : ""]);
+  }
+  const rest = exact(body.restHeartRate);
+  if (rest) {
+    const before = (body.restHeartRate ?? []).filter((record) => !record.deleted && record.value > 0 && record.from < day && record.from >= addDays(day, -30)).map((record) => record.value);
+    const usual = before.length >= 5 ? before.reduce((sum, value) => sum + value, 0) / before.length : null;
+    const change = usual != null ? rest - usual : null;
+    items.push([t("body_restHeartRate"), `${displayNumber(rest)} bpm`, usual != null ? t("activityRestUsual", { value: displayNumber(usual), change: signedText(Math.round(change), 0, "") }) : null, change >= 5 ? "is-worse" : ""]);
+  }
+  const history = loadHistory(view.entries, settings, zone, day);
+  const then = history.length >= 21 ? history.at(-1) : null;
+  if (then?.day === day) {
+    const state = formState(then.form);
+    items.push([t("activityForm"), signedText(Math.round(then.form), 0, ""), t(`fitnessState_${state}`), state === "overreaching" ? "is-worse" : state === "fresh" ? "is-better" : ""]);
+  }
+  if (!items.length) return null;
+  const card = element("section", "card");
+  const box = element("div", "diary-tiles activity-tiles is-compact");
+  box.append(...items.map(([label, value, sub, tone]) => {
+    const tile = element("div", "diary-tile");
+    tile.append(element("span", "diary-tile-label", label), element("span", `diary-tile-value ${tone}`, value));
+    if (sub) tile.append(element("span", "diary-tile-change activity-tile-sub", sub));
+    return tile;
+  }));
+  card.append(element("span", "field-label", t("activityReadiness")), box);
+  return card;
+}
+
+// The work per heartbeat against the same sport's last steady workouts before it (up to 5, at least 3), in per cent:
+// a plus is more work for the same heart, the clearest sign of the aerobic base growing. Null without enough.
+function efficiencyChange(entry, drift) {
+  const earlier = [];
+  for (const other of view.entries) {
+    if (earlier.length >= 5) break;
+    if (other.sport !== entry.sport || other.startMs >= entry.startMs) continue;
+    const result = cachedBest(other, "drift", () => decoupling(other));
+    if (result?.efficiency > 0 && result.by === drift.by) earlier.push(result.efficiency);
+  }
+  if (earlier.length < 3) return null;
+  const usual = earlier.reduce((sum, value) => sum + value, 0) / earlier.length;
+  return { percent: ((drift.efficiency - usual) / usual) * 100, count: earlier.length };
+}
+
 function lapsTable(entry) {
   const laps = entry.laps ?? [];
   if (laps.length < 2) return null;
@@ -365,6 +438,8 @@ function lapsTable(entry) {
     [metricLabel("power"), (lap) => valueText(lap.avgPower, "W")],
     [metricLabel("heartRate"), (lap) => valueText(lap.avgHeartRate, "bpm")],
     [metricLabel("cadence"), (lap) => valueText(lap.avgCadence, cadenceUnit(sport))],
+    // The metres a stroke carried the boat in the lap: its distance over its strokes.
+    [t("activityStroke"), (lap) => (sport === "rowing" && lap.avgCadence > 0 && lap.distance > 0 && lap.timerSeconds > 0 ? `${displayNumber(lap.distance / ((lap.avgCadence * lap.timerSeconds) / 60), 2)} m` : null)],
     [t("resistance"), (lap) => (lap.resistance ?? entry.resistance ? String(lap.resistance ?? entry.resistance) : null)],
   ].filter(([, cell]) => laps.some((lap, index) => cell(lap, index)));
   const table = element("table", "laps-table card-table");
@@ -575,6 +650,12 @@ function intensityCard(entry, settings) {
       tile(t("samePerBeat"), drift.by === "power" ? `${displayNumber(drift.efficiency, 2)} W/bpm` : `${displayNumber(drift.efficiency, 2)} m/bpm`),
       tile(t("activityDriftHeart"), `${displayNumber(drift.heart)} bpm`),
     );
+    const change = efficiencyChange(entry, drift);
+    if (change) {
+      const node = tile(t("activityEfficiencyRecent", { count: change.count }), signedText(change.percent, 1, " %"), change.percent >= 1 ? "is-better" : change.percent <= -1 ? "is-worse" : "");
+      node.append(element("span", "diary-tile-change activity-tile-sub", t("activityEfficiencyNote")));
+      box.append(node);
+    }
     card.append(box, element("p", "field-note", t(percent < 5 ? "activityDriftGood" : percent < 10 ? "activityDriftFair" : "activityDriftPoor")));
   }
   return card;
@@ -648,7 +729,7 @@ function render() {
   byId("activityOlder").disabled = index < 0 || index >= view.entries.length - 1;
   renderSessions(entry, settings);
   byId("activityBody").replaceChildren(...[
-    tiles(entry, settings), chart(entry, steadyTargets(entry, settings, trainingPlan(view.entries, entry.sport)?.workouts)), intensityCard(entry, settings), lapsTable(entry), bestEfforts(entry), sameWorkout(entry), noteCard(entry),
+    tiles(entry, settings), readinessCard(entry, settings), chart(entry, steadyTargets(entry, settings, trainingPlan(view.entries, entry.sport)?.workouts)), intensityCard(entry, settings), lapsTable(entry), bestEfforts(entry), sameWorkout(entry), noteCard(entry),
   ].filter(Boolean));
 }
 
