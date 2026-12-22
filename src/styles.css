@@ -2126,6 +2126,7 @@ body.is-exercises-page .app-nav button[aria-pressed="true"]:not(.app-nav-exercis
 .activity-plan-parts li.is-good { color: var(--success); }
 .activity-plan-parts li.is-fair { color: var(--warning); }
 .activity-plan-parts li.is-poor { color: var(--danger); }
+.activity-plan-parts li.is-eased { color: var(--muted); }
 .activity-drift { margin-top: 14px; }
 .activity-drift .is-better { color: var(--success); }
 .activity-drift .is-worse { color: var(--danger); }

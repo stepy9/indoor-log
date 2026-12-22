@@ -20,7 +20,7 @@ import { addDays, dayKey, dayMs, mondayOf } from "../dates.js";
 import { hasTraining, planLog, scoreFor, steadyTargets } from "./score.js";
 import { scoreBadge, sleepText } from "./diary.js";
 import { trainingPlan, zoneGroups } from "./fitness.js";
-import { partsText } from "./training.js";
+import { partsList, partsText } from "./training.js";
 import { showToast } from "./toast.js";
 import { byId, displayNumber, formatDuration, locale, shortDay, sportLabel, state, t, zone } from "./context.js";
 import { kindLabel } from "./library.js";
@@ -646,10 +646,13 @@ function planTile(entry, settings) {
   const eased = t("scoreEased", { why: "" });
   if (scored) {
     const list = element("ul", "activity-plan-parts");
-    list.append(...partsText(scored).split(" · ").filter((part) => part && part !== approx && !(given && part.startsWith(eased))).map((part) => {
-      const mark = part[0];
-      return element("li", mark === "✓" ? "is-good" : mark === "✗" ? "is-poor" : mark === "~" ? "is-fair" : "", part);
-    }));
+    // The ticks of the parts, coloured by their tone; then what else the score notes (swapped, eased), but not the
+    // reason it went easier when the button under them names it, nor the approximation said beside the title.
+    const extras = partsText(scored).split(" · ").slice(partsList(scored).length).filter((part) => part && part !== approx && !(given && part.startsWith(eased)));
+    list.append(
+      ...partsList(scored).map((part) => element("li", `is-${part.tone}`, part.text)),
+      ...extras.map((part) => element("li", "", part)),
+    );
     tile.append(list);
   }
   // Why it went easier (illness, fatigue), which the score then takes into account: asked here, by the workout.

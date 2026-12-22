@@ -51,9 +51,19 @@ export function trainingShown(entries) {
 }
 
 // The reasons under a score: each part marked ✓ (80 % and more), ~ (50 %) or ✗, with its numbers.
-export function partsText(scored) {
+// Each part with its tone: good, fair or poor by its share; on a day eased (illness, injury, fatigue) the time in zone
+// counts below zone 2 as kept, so its tick is eased (grey) and says so, rather than a green one for 27 % in zone 2.
+// [{ text, tone }]; partsText joins the texts.
+export function partsList(scored) {
   const mark = (share) => (share >= 0.8 ? "✓" : share >= 0.5 ? "~" : "✗");
-  const parts = scored.parts.filter((part) => part.share != null).map((part) => `${mark(part.share)} ${t(`scorePart_${part.key}`, part)}`);
+  const tone = (share) => (share >= 0.8 ? "good" : share >= 0.5 ? "fair" : "poor");
+  return scored.parts.filter((part) => part.share != null).map((part) => (scored.eased && part.key === "zone" && part.share >= 0.8
+    ? { text: `✓ ${t("scorePart_zone", part)} (${t("scoreEasedDay")})`, tone: "eased" }
+    : { text: `${mark(part.share)} ${t(`scorePart_${part.key}`, part)}`, tone: tone(part.share) }));
+}
+
+export function partsText(scored) {
+  const parts = partsList(scored).map((part) => part.text);
   if (scored.swapped) parts.push(t("scoreSwapped", { planned: t(`scorePlanned_${scored.planned}`) }));
   if (scored.approx) parts.push(t("scoreApprox"));
   if (scored.eased) parts.push(t("scoreEased", { why: scored.eased.reason ? t(`excuse_${scored.eased.reason}`).toLowerCase() : t("scoreEasedFeel", { feel: scored.eased.feel }) }));
