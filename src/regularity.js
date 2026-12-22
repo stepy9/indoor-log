@@ -3,7 +3,8 @@ import { healthDays, healthWeekDays } from "./training.js";
 
 // How regular the training has been over the last weeks, Monday to Sunday: the workouts, how many of them were
 // stretched after, the strength sessions against their aim, and the run of weeks kept.
-// A week is kept with at least one workout, most of its workouts stretched and the strength sessions aimed at.
+// A week is kept with at least one workout and most of its workouts stretched. Strength is counted against its aim
+// but is voluntary: it does not decide whether a week is kept.
 // Stretching and strength count only from the first time each was done: the weeks before had no such feature, so
 // they are judged by the workouts alone and show no stretching or strength at all.
 // The sets from Exercises (mobility, yoga, stability…) are counted beside them, by week and by style, but have no
@@ -18,7 +19,7 @@ import { healthDays, healthWeekDays } from "./training.js";
 // same and matStyles: { style: sets } most first.
 // excuses: { day: { reason } }; each week gets health, its days lost to illness and injury, and eased when they are most
 // of it and it was not kept: the streak then passes over it, neither broken nor longer.
-// Each week gets missing, what it lacked to be kept: [{ part: "workouts" | "stretched" | "strength", done, total }].
+// Each week gets missing, what it lacked to be kept: [{ part: "workouts" | "stretched", done, total }].
 // broken is the week gone by that ended the run (the newest one neither kept nor eased), null while all eight hold.
 export function regularity({ workouts, strengthDays, today, count = 8, strengthGoal = 2, mat = [], excuses = {} }) {
   const thisMonday = mondayOf(today);
@@ -53,7 +54,6 @@ export function regularity({ workouts, strengthDays, today, count = 8, strengthG
     week.missing = [
       ...(week.workouts > 0 ? [] : [{ part: "workouts", done: 0, total: 1 }]),
       ...(!week.stretchTracked || week.stretched * 2 >= week.stretchable ? [] : [{ part: "stretched", done: week.stretched, total: week.stretchable }]),
-      ...(!week.strengthTracked || week.strength >= strengthGoal ? [] : [{ part: "strength", done: week.strength, total: strengthGoal }]),
     ];
     week.kept = !week.missing.length;
     week.health = healthDays(excuses, week.monday, today);

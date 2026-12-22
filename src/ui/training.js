@@ -2,7 +2,7 @@ import { cleanEntries } from "./entries.js";
 import { mean } from "../stats.js";
 import { labelCells, node, svgNode } from "./dom.js";
 import { dayMs, noon, todayKey } from "../dates.js";
-import { dayRich, drillsBlock, routineBlock, routineLog } from "./routine.js";
+import { dayRich, drillsBlock, drillsPerWeek, routineBlock, routineLog } from "./routine.js";
 import { sessionRich, strengthBlock, strengthLog, stretchBlock, warmupBlock, warmupLog } from "./recovery.js";
 import { bestAverage, workoutKind } from "../analysis.js";
 import { addDays, dayKey, weekNumber } from "../diary.js";
@@ -101,7 +101,7 @@ function adherenceCard(sport, workouts, log) {
   });
   const routine = new Map(routineResult.weeks.map((week) => [week.monday, week]));
   const warmups = Object.keys(warmupLog()).filter((day) => warmupLog()[day] && day <= now).sort();
-  // The technique drills on the rower, offered before each ride like the warm-up and logged with the Exercises sets.
+  // The technique drills on the rower, voluntary up to twice a week, logged with the Exercises sets.
   const drills = Object.entries(routineLog()).filter(([day, sets]) => day <= now && (sets ?? []).some((set) => set.style === "drills")).map(([day]) => day).sort();
   const of = (done, total) => t("trainingOf", { done, total });
   const table = node("table", { class: "laps-table training-weeks training-adherence-weeks card-table" });
@@ -130,7 +130,7 @@ function adherenceCard(sport, workouts, log) {
     };
     const sunday = addDays(week.monday, 6);
     const rideDays = new Set(workouts.filter((workout) => workout.day >= week.monday && workout.day <= sunday && workout.day <= now).map((workout) => workout.day));
-    // A day's warm-up or drills against the week's ride days, from the week each was first done.
+    // A day's warm-up against the week's ride days, from the week it was first done.
     const before = (days) => days.filter((day) => day >= week.monday && day <= sunday).length;
     const ridesOf = (days) => (days.length && sunday >= days[0] && rideDays.size ? of(before(days), rideDays.size) : "—");
     const kept = routine.get(week.monday);
@@ -140,7 +140,8 @@ function adherenceCard(sport, workouts, log) {
       cell(pair(week.long, "Long")),
       cell(pair(week.intervals, "Intervals")),
       node("td", {}, ridesOf(warmups)),
-      node("td", {}, ridesOf(drills)),
+      // The drills against their voluntary aim of twice a week, from the week they were first done.
+      node("td", {}, drills.length && sunday >= drills[0] ? of(before(drills), drillsPerWeek) : "—"),
       node("td", {}, kept?.stretchTracked && kept.stretchable ? of(kept.stretched, kept.stretchable) : "—"),
       node("td", {}, kept?.strengthTracked ? of(kept.strength, routineResult.strengthGoal) : "—"),
     );
@@ -528,7 +529,8 @@ function todayCard(result, scored, fatigue, entries, settings) {
     // Before a row, a warm-up for the back, shoulders and hips, longer before the hard days.
     if (result.sport === "rowing") extra(t("trainingBefore"), warmupBlock(showing.type, showing.day, now));
     // Then, on the rower, a few minutes of technique drills, the stroke taken apart; kept as a set done today.
-    if (result.sport === "rowing") extra(t("drillsTitle"), drillsBlock(now));
+    const drills = result.sport === "rowing" ? drillsBlock(now) : null;
+    if (drills) extra(t("drillsTitle"), drills);
   } else if (!done) main.append(node("p", { class: "field-note" }, t("trainingTodayFree")));
   // After today's row, its stretching: the set for the last one of the day, or a tick once done.
   const rowed = result.sport === "rowing" ? scored.filter((entry) => entry.day === now).map((entry) => entry.entry).sort((a, b) => a.startMs - b.startMs).at(-1) : null;

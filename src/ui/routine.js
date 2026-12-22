@@ -4,7 +4,7 @@
 // The choices are remembered; a set done is logged by day.
 import { allEntries } from "./entries.js";
 import { element } from "./dom.js";
-import { dayKey, dayMs, todayKey } from "../dates.js";
+import { dayKey, dayMs, mondayOf, todayKey } from "../dates.js";
 import { confirmDialog } from "./confirm.js";
 import { areasOf, gearStyleTools, gearTools, balanceReps, balanceWeak, pilatesLevels, breathTechniques, breathMinutes, buildRoutine, byLength, defaultDose, exerciseGroups, logRoutine, plannedRoutines, planItems, planHasSaved, togglePlanDay, withoutSaved, morningSet, morningSetId, weekCount, nextLevel, recordFeel, stabilityFeels, routineAims, routineAreas, routineMinutes, routineStyles, stabilityChains, stabilityLevels, weakerExtra, trainingStyles, warmupKinds, stretchKinds } from "../routines.js";
 import { exercises, strengthLevel } from "../recovery.js";
@@ -590,9 +590,14 @@ export function setupRoutine() {
 // what was done, and a button choosing any set. recovery: { reason, minutes } from the load, offering a yin set
 // until a yin one is done that day.
 // Technique on the rower before today's row, for the Training tab's day: a button running the drills, counted in
-// strokes and ticked off with Done, or a tick once done today.
+// strokes and ticked off with Done, or a tick once done today. Voluntary and up to twice a week: once the week has
+// two, it is not offered (null).
+export const drillsPerWeek = 2;
 export function drillsBlock(day = todayKey(zone)) {
   if ((routineLog()[day] ?? []).some((item) => item.style === "drills")) return element("p", "training-today-done strength-done", t("drillsDoneToday"));
+  const monday = mondayOf(day);
+  const done = Object.entries(routineLog()).filter(([key, sets]) => key >= monday && key < day && (sets ?? []).some((item) => item.style === "drills")).length;
+  if (done >= drillsPerWeek) return null;
   const set = buildRoutine({ style: "drills" });
   const block = element("div", "warmup-block");
   const head = element("div", "warmup-head");

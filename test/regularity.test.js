@@ -15,7 +15,7 @@ test("regularity counts the last eight weeks from Monday, the running one last",
   assert.equal(result.totals.workouts, 1);
 });
 
-test("regularity keeps a week with workouts, most of them stretched and strength twice", () => {
+test("regularity keeps a week with workouts, most of them stretched", () => {
   const result = regularity({
     workouts: [
       { day: "2026-11-09", stretched: true }, { day: "2026-11-11", stretched: false },
@@ -40,10 +40,12 @@ test("regularity's streak runs back from the last week, the running week counted
     strengthDays.push(monday, monday.replace(/\d\d$/, (day) => String(Number(day) + 2).padStart(2, "0")));
   }
   assert.equal(regularity({ workouts, strengthDays, today }).streak, 4);
-  // The running week not kept yet leaves the run as it was.
-  assert.equal(regularity({ workouts, strengthDays: strengthDays.slice(0, -1), today }).streak, 3);
+  // The running week not kept yet (its workout not stretched) leaves the run as it was.
+  assert.equal(regularity({ workouts: [...workouts.slice(0, -1), { day: "2026-11-16", stretched: false }], strengthDays, today }).streak, 3);
+  // Strength is voluntary: none at all breaks nothing.
+  assert.equal(regularity({ workouts, strengthDays: [], today }).streak, 4);
   // Strength done the same day twice counts once.
-  assert.equal(regularity({ workouts, strengthDays: [...strengthDays.slice(0, -1), "2026-11-16"], today }).streak, 3);
+  assert.equal(regularity({ workouts, strengthDays: [...strengthDays, "2026-11-16"], today }).weeks.at(-1).strength, 2);
 });
 
 test("regularity names the week that ended the run and what it lacked", () => {
@@ -53,13 +55,14 @@ test("regularity names the week that ended the run and what it lacked", () => {
     workouts.push({ day: monday, stretched: true });
     strengthDays.push(monday, monday.replace(/\d\d$/, (day) => String(Number(day) + 2).padStart(2, "0")));
   }
-  // The week of 9 November: one strength session, and two workouts of which one was stretched (half is enough).
+  // The week of 9 November: three workouts of which one was stretched, and one strength session, which is voluntary
+  // and so not named.
   strengthDays.pop();
-  workouts.push({ day: "2026-11-10", stretched: false });
+  workouts.push({ day: "2026-11-10", stretched: false }, { day: "2026-11-11", stretched: false });
   const result = regularity({ workouts, strengthDays, today });
   assert.equal(result.streak, 0);
   assert.equal(result.broken.monday, "2026-11-09");
-  assert.deepEqual(result.broken.missing, [{ part: "strength", done: 1, total: 2 }]);
+  assert.deepEqual(result.broken.missing, [{ part: "stretched", done: 1, total: 3 }]);
   // Nothing stretched and no workouts at all are named too.
   const bare = regularity({ workouts: [{ day: "2026-11-03", stretched: true }, { day: "2026-11-11", stretched: false }, { day: "2026-11-12", stretched: false }], strengthDays: [], today: "2026-11-17" });
   assert.deepEqual(bare.broken.missing, [{ part: "stretched", done: 0, total: 2 }]);
@@ -89,7 +92,7 @@ test("regularity counts stretching and strength only from the first time each wa
   assert.equal(week("2026-11-09").kept, true);
   assert.equal(result.totals.stretchable, 2);
   assert.equal(result.totals.strengthGoal, 4);
-  // The running week needs both now: a workout, stretched, and strength twice.
+  // The running week has no workout yet.
   assert.equal(week("2026-11-16").kept, false);
   assert.equal(result.streak, 2);
 });
