@@ -575,8 +575,15 @@ function zoneGroup(entries, settings, by, sport, previous) {
   const valueAt = (fraction) => (by === "power" ? (scale.ftp ? fraction * scale.ftp : null) : heartRateAt(fraction, scale));
   const unit = by === "power" ? "W" : "bpm";
   const before = previous ? timeInZones(previous, by, settings) : null;
-  // A change under half a minute reads as none.
-  const change = (difference) => (Math.abs(difference) < 30 ? "=" : `${difference > 0 ? "+" : "−"}${formatDuration(Math.round(Math.abs(difference) / 60) * 60)}`);
+  // A change in whole minutes, as "2 h 42 min" rather than a clock time whose seconds would read as exact; under half
+  // a minute reads as none.
+  const change = (difference) => {
+    const minutes = Math.round(Math.abs(difference) / 60);
+    if (!minutes) return "=";
+    const hours = Math.floor(minutes / 60);
+    const text = hours ? `${hours} h${minutes % 60 ? ` ${minutes % 60} min` : ""}` : `${minutes} min`;
+    return `${difference > 0 ? "+" : "−"}${text}`;
+  };
   group.append(...totals.map((seconds, index) => {
     const from = Math.round(bounds[index] * 100);
     const to = bounds[index + 1] ? Math.round(bounds[index + 1] * 100) : null;
@@ -1366,12 +1373,17 @@ function renderTechnique(entries) {
     .sort((a, b) => a.ms - b.ms);
   const series = (point) => strokeBands.indexOf(point.result.band);
   const present = strokeBands.filter((band) => all.some((point) => point.result.band === band));
-  const shown = (band) => !view.hiddenStrokeBands.includes(band[0]);
+  // At least one band always shows: with every band here switched off (as an older choice can leave it), all show.
+  const hidden = present.every((band) => view.hiddenStrokeBands.includes(band[0])) ? [] : view.hiddenStrokeBands;
+  const shown = (band) => !hidden.includes(band[0]);
+  const last = present.filter(shown).length === 1;
   byId("fitnessTechniqueBand").replaceChildren(...present.map((band) => {
     const button = node("button", { type: "button", "aria-pressed": String(shown(band)) });
     button.append(node("i", { class: `series-${strokeBands.indexOf(band)}` }), bandText(band));
     button.addEventListener("click", () => {
-      view.hiddenStrokeBands = shown(band) ? [...view.hiddenStrokeBands, band[0]] : view.hiddenStrokeBands.filter((from) => from !== band[0]);
+      // The one band left on cannot be switched off.
+      if (last && shown(band)) return;
+      view.hiddenStrokeBands = shown(band) ? [...hidden, band[0]] : hidden.filter((from) => from !== band[0]);
       save({ hiddenStrokeBands: view.hiddenStrokeBands });
       render();
     });
@@ -1382,7 +1394,7 @@ function renderTechnique(entries) {
   chart.hidden = !points.length;
   const empty = byId("fitnessTechniqueEmpty");
   empty.hidden = points.length > 0;
-  empty.textContent = t(all.length ? "techniqueHidden" : "techniqueEmpty");
+  empty.textContent = t("techniqueEmpty");
   const summary = byId("fitnessTechniqueSummary");
   summary.replaceChildren();
   if (!points.length) return;
