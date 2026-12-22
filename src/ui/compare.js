@@ -908,7 +908,8 @@ function renderTrendTable() {
     const entries = point.entries ?? [point.entry];
     const seconds = entries.reduce((sum, entry) => sum + (entry.summary.timerSeconds ?? 0), 0);
     const meters = entries.reduce((sum, entry) => sum + (entry.summary.distance ?? 0), 0);
-    const shown = `${trendText(value, metric, sport)}${point.record ? " ★" : ""}`;
+    // The record star leads, so the values stay lined up at the column's right edge.
+    const shown = `${point.record ? "★ " : ""}${trendText(value, metric, sport)}`;
     const cells = grouped
       ? [groupTitle(point.from), String(entries.length), formatDuration(seconds), `${displayNumber(meters / 1000, 2)} km`, shown, change]
       : [shortDateTime(point.entry.startMs), point.entry.name, formatDuration(seconds), `${displayNumber(meters / 1000, 2)} km`, shown, change];
