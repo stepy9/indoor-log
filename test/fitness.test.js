@@ -213,7 +213,11 @@ test("formSummary reads the trend, the balance and what to do next", () => {
   assert.equal(formSummary(falling).advice, "add");
   assert.equal(formSummary(falling, "ill").advice, "ill");
   assert.equal(formSummary(falling, "comeback").advice, "comeback");
-  assert.equal(formSummary(days(40, () => ({ fitness: 30, fatigue: 65, form: -35 })), "comeback").advice, "ease");
+  assert.equal(formSummary(days(40, () => ({ fitness: 30, fatigue: 65, form: -35 })), "comeback").advice, "ease");  // The week and the four weeks apart: still in the last week after a month's fall is not holding steady.
+  const settled = formSummary(days(40, (index) => ({ fitness: Math.max(15, 21 - index * 0.25), fatigue: 12, form: 2 })));
+  assert.deepEqual([settled.trend, settled.month], ["flat", "down"]);
+  assert.equal(formSummary(days(40, () => ({ fitness: 20, fatigue: 2, form: 18 }))).month, "same");
+  assert.equal(steady.month, "up");
 });
 
 test("zone bounds above the limit fall back to the defaults", () => {

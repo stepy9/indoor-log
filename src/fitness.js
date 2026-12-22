@@ -360,11 +360,14 @@ export function formSummary(history, health = null) {
   const monthAgo = history.at(-29) ?? history[0];
   const ramp = last.fitness - weekAgo.fitness;
   const trend = ramp > 5 ? "fast" : ramp >= 0.5 ? "rising" : ramp > -0.5 ? "flat" : "falling";
+  // The four weeks on their own, as the week can hold still after a month's fall: a change under 5 % (or a point) is none.
+  const monthChange = last.fitness - monthAgo.fitness;
+  const month = Math.abs(monthChange) < Math.max(1, monthAgo.fitness * 0.05) ? "same" : monthChange > 0 ? "up" : "down";
   const state = formState(last.form);
   // Overreaching for most of the last two weeks is worse than a single hard day.
   const longTired = history.slice(-14).filter((day) => day.form < -30).length >= 7;
   const advice = health === "ill" ? "ill" : longTired || state === "overreaching" ? "ease" : health === "comeback" ? "comeback" : trend === "fast" ? "hold" : state === "fresh" || trend === "flat" || trend === "falling" ? "add" : "keep";
-  return { trend, state, longTired, advice, fitness: last.fitness, fitnessBefore: monthAgo.fitness, ramp, fatigue: last.fatigue, form: last.form };
+  return { trend, month, state, longTired, advice, fitness: last.fitness, fitnessBefore: monthAgo.fitness, ramp, fatigue: last.fatigue, form: last.form };
 }
 
 // What the form says: fresh and ready, in balance, building fitness, or overreaching.

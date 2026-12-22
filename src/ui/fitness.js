@@ -530,7 +530,8 @@ function renderSummary(history) {
   const number = (value) => displayNumber(Math.round(value));
   const signed = (value) => `${value >= 0.5 ? "+" : value <= -0.5 ? "−" : ""}${displayNumber(Math.abs(Math.round(value)))}`;
   box.textContent = [
-    t(`summaryTrend_${summary.trend}`, { before: number(summary.fitnessBefore), now: number(summary.fitness), ramp: signed(summary.ramp) }),
+    t(`summaryTrend_${summary.trend}`, { ramp: signed(summary.ramp) }),
+    t(`summaryMonth_${summary.month}`, { before: number(summary.fitnessBefore), now: number(summary.fitness) }),
     t(`summaryState_${summary.state}`, { fatigue: number(summary.fatigue), form: signed(summary.form) }),
     ...(summary.longTired ? [t("summaryLongTired")] : []),
     t(`summaryAdvice_${summary.advice}`),
