@@ -160,9 +160,9 @@ function chart(entry, targets = null) {
     redraw();
   });
   chips.append(averageChip);
-  // Leaving the warm-up out, so the climb at the start does not take the scale and the steady part fills the chart.
+  // Leaving the warm-up out (by default), so the climb at the start does not take the scale and the steady part fills the chart.
   const warmup = warmupEnd(entry);
-  const skip = warmup > 0 && Boolean(savedDefaults().activitySkipWarmup);
+  const skip = warmup > 0 && savedDefaults().activitySkipWarmup !== false;
   if (warmup > 0) {
     const skipChip = element("button", "fitness-body-chip", t("activitySkipWarmup"));
     skipChip.type = "button";
