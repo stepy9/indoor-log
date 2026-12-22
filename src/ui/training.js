@@ -18,7 +18,7 @@ import { feelLog } from "./feel.js";
 import { routeVideo } from "../kinomap-videos.js";
 import { saveDefaults, savedDefaults, settingsChanged } from "./preferences.js";
 import { byId, dayFormat, displayNumber, locale, sportLabel, t, zone } from "./context.js";
-import { infoHint, richTip } from "./info.js";
+import { hoverTip, infoHint, richTip } from "./info.js";
 import { excuses, excuseText, openExcuse, swappedWith, swaps } from "./excuse.js";
 import { kmByKindByWeek, longestByWeek, nextWeekPlan, planPeriods, planSpan } from "../plan.js";
 import { openSwap } from "./swap.js";
@@ -110,20 +110,32 @@ function adherenceCard(sport, workouts, log) {
   for (const week of [...weeks].reverse()) {
     if (!week.planned && !week.extra) continue;
     const row = node("tr");
-    // Done of planned with any more as extra, or what was done without a plan for it.
-    const pair = ([done, planned]) => (planned ? [of(Math.min(done, planned), planned), ...(done > planned ? [t("trainingExtra", { count: done - planned })] : [])].join(" · ") : done ? t("trainingExtraOnly", { count: done }) : "—");
+    // Done of planned with any more as extra, or what was done without a plan for it; a tooltip says in words what
+    // each number counts. kind: "Long" or "Intervals".
+    const pair = ([done, planned], kind) => {
+      const extra = Math.max(0, done - planned);
+      const text = planned ? [of(Math.min(done, planned), planned), ...(extra ? [t("trainingExtra", { count: extra })] : [])].join(" · ") : done ? t("trainingExtraOnly", { count: done }) : "—";
+      const tip = [...(planned ? [t(`trainingTip${kind}`, { done: Math.min(done, planned), planned })] : []), ...(extra ? [t(`trainingTip${kind}Extra`, { count: extra })] : [])].join("\n");
+      return { text, tip };
+    };
     const rides = week.planned
-      ? [of(week.ridden, week.planned), ...(week.extra ? [t("trainingExtra", { count: week.extra })] : []), ...(week.excused ? [t("weeksExcused", { days: week.excused })] : [])].join(" · ")
-      : t("trainingNoPlan", { count: week.extra });
+      ? { text: [of(week.ridden, week.planned), ...(week.extra ? [t("trainingExtra", { count: week.extra })] : []), ...(week.excused ? [t("weeksExcused", { days: week.excused })] : [])].join(" · "),
+        tip: [t("trainingTipRides", { done: week.ridden, planned: week.planned }), ...(week.extra ? [t("trainingTipRidesExtra", { count: week.extra })] : []), ...(week.excused ? [t("trainingTipExcused", { count: week.excused })] : [])].join("\n") }
+      : { text: t("trainingNoPlan", { count: week.extra }), tip: t("trainingTipNoPlan") };
+    const cell = ({ text, tip }) => {
+      const td = node("td");
+      td.append(hoverTip(node("span", {}, text), tip));
+      return td;
+    };
     const sunday = addDays(week.monday, 6);
     const rideDays = new Set(workouts.filter((workout) => workout.day >= week.monday && workout.day <= sunday && workout.day <= now).map((workout) => workout.day));
     const warmed = warmups.filter((day) => day >= week.monday && day <= sunday).length;
     const kept = routine.get(week.monday);
     row.append(
       node("td", {}, `${weekNumber(week.monday)} · ${dayFormat(week.monday, { day: "numeric", month: "numeric" })}`),
-      node("td", {}, rides),
-      node("td", {}, pair(week.long)),
-      node("td", {}, pair(week.intervals)),
+      cell(rides),
+      cell(pair(week.long, "Long")),
+      cell(pair(week.intervals, "Intervals")),
       node("td", {}, warmups.length && sunday >= warmups[0] && rideDays.size ? of(warmed, rideDays.size) : "—"),
       node("td", {}, kept?.stretchTracked && kept.stretchable ? of(kept.stretched, kept.stretchable) : "—"),
       node("td", {}, kept?.strengthTracked ? of(kept.strength, routineResult.strengthGoal) : "—"),
