@@ -218,8 +218,8 @@ function lastWeek(scored, workouts, log, sport) {
       : excuse ? `${excuseText(excuse)} · ${t("summaryPlanned", { planned: t(`scorePlanned_${planned.type}`) })}` : t("summaryMissed", { planned: t(`scorePlanned_${planned.type}`) });
     const textCell = ridden.length ? daysWorkouts(ridden.map((item) => item.entry), day, sport) : node("span", { class: "diary-plan-text" }, text);
     const whyCell = node("span", { class: "diary-plan-why-cell" });
-    {
-      // Ridden: why it went easier (illness, fatigue), which the score then takes into account.
+    // Ridden: why it went easier, asked in the activity's detail; here only the reason given, to change.
+    if (!ridden.length || excused[day]) {
       const given = excused[day];
       const why = node("button", { type: "button", class: "link-button diary-plan-why" }, ridden.length ? (given ? excuseText(given) : t("easedAsk")) : excuse ? t("excuseEdit") : t("excuseAsk"));
       why.addEventListener("click", () => openExcuse(day, render));

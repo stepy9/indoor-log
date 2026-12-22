@@ -257,10 +257,13 @@ export function drawPlanCard(card, result, { scores = null, withNextStep = false
         // The game: called off with one click, or back on.
         if (onGame) cell.append(...gameButtons(plan, item.day, today, onGame));
       } else if (item.status === "done") {
+        // Asked in the activity's detail; here only the reason given, to change.
         const given = excused?.[item.day];
-        const why = Object.assign(document.createElement("button"), { type: "button", className: "link-button diary-plan-why", textContent: given ? excuseText(given) : t("easedAsk") });
-        why.addEventListener("click", () => onExcuse(item.day));
-        cell.append(why);
+        if (given) {
+          const why = Object.assign(document.createElement("button"), { type: "button", className: "link-button diary-plan-why", textContent: excuseText(given) });
+          why.addEventListener("click", () => onExcuse(item.day));
+          cell.append(why);
+        }
       } else {
         const why = Object.assign(document.createElement("button"), { type: "button", className: "link-button diary-plan-why", textContent: excuse ? t("excuseEdit") : t(item.status === "missed" ? "excuseAsk" : "excuseSkip") });
         why.addEventListener("click", () => onExcuse(item.day));

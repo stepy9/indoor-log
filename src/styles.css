@@ -2104,6 +2104,7 @@ body.is-exercises-page .app-nav button[aria-pressed="true"]:not(.app-nav-exercis
 }
 .activity-plan-tile { grid-column: span 2; }
 .activity-plan-tile .activity-plan-parts { margin-top: 6px; font-size: var(--fs-base); }
+.activity-plan-why { align-self: flex-start; margin-top: 8px; font-size: var(--fs-sm); }
 .activity-plan-parts { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 0; list-style: none; }
 .activity-plan-parts li.is-good { color: var(--success); }
 .activity-plan-parts li.is-fair { color: var(--warning); }

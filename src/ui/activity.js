@@ -6,8 +6,9 @@ import { routeVideos } from "./settings.js";
 import { cadenceUnit, metricLabel, metricText, paceText, signedText, valueText } from "./units.js";
 import { element, svgNode } from "./dom.js";
 import { confirmDialog } from "./confirm.js";
+import { excuses, excuseText, openExcuse } from "./excuse.js";
 import { hoverTip } from "./info.js";
-import { saveDefaults, savedDefaults } from "./preferences.js";
+import { saveDefaults, savedDefaults, settingsChanged } from "./preferences.js";
 import { bestAverage, bestTime, effortDistances, lapValue, paceFrom, series, downsample, workoutKind } from "../analysis.js";
 import { deleteEntry, listEntries, saveEntries } from "../library.js";
 import { sameWorkoutHistory } from "../same-workout.js";
@@ -543,6 +544,13 @@ function planTile(entry, settings) {
     }));
     tile.append(list);
   }
+  // Why it went easier (illness, fatigue), which the score then takes into account: asked here, by the workout.
+  const day = dayKey(entry.startMs, zone);
+  const given = excuses()[day];
+  const why = element("button", "link-button activity-plan-why", given ? `${t("excuseGiven")}: ${excuseText(given)}` : t("easedAsk"));
+  why.type = "button";
+  why.addEventListener("click", () => openExcuse(day, settingsChanged));
+  tile.append(why);
   return tile;
 }
 
