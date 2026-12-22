@@ -254,7 +254,7 @@ function chart(entry, targets = null) {
     for (let value = Math.ceil(low / tick) * tick; value <= high; value += tick) {
       if (!right) into(grid, "line", { x1: pad.left, x2: width - pad.right, y1: y(value), y2: y(value), class: "activity-chart-grid" });
       into(grid, "text", { x: right ? width - pad.right + 6 : pad.left - 6, y: y(value) + 4, class: "activity-chart-label", "text-anchor": right ? "start" : "end", ...(two ? { style: `fill: ${color}` } : {}) },
-        inverted ? formatDuration(value) : displayNumber(value, tick < 1 ? 1 : 0));
+        inverted ? formatDuration(value) : displayNumber(Math.abs(value) < tick / 1000 ? 0 : value, tick < 1 ? 1 : 0));
     }
     const inside = (value) => Math.min(height - pad.bottom, Math.max(pad.top, value));
     if (target?.range) {
@@ -425,6 +425,25 @@ function efficiencyChange(entry, drift) {
   return { percent: ((drift.efficiency - usual) / usual) * 100, count: earlier.length };
 }
 
+// How evenly the working laps went: the fastest and the slowest of them (by their index among all laps) and the
+// spread of their pace as a standard deviation, in seconds (km/h riding). The warm-up, rests and cool-down stay out,
+// and a lap under half the usual length (a stub at the end) too. Null with fewer than three to compare.
+function lapSpread(laps, sport) {
+  const working = laps.map((lap, index) => ({ lap, index, pace: lapValue(lap, "pace", sport) }))
+    .filter(({ lap, pace }) => Number.isFinite(pace) && (!lap.intensity || lap.intensity === "active") && lap.timerSeconds > 0);
+  if (working.length < 3) return null;
+  const times = working.map(({ lap }) => lap.timerSeconds).sort((a, b) => a - b);
+  const usual = times[Math.floor(times.length / 2)];
+  const kept = working.filter(({ lap }) => lap.timerSeconds >= usual / 2);
+  if (kept.length < 3) return null;
+  // Lower pace is faster; riding, the higher speed.
+  const faster = sport === "cycling" ? (a, b) => b.pace - a.pace : (a, b) => a.pace - b.pace;
+  const sorted = [...kept].sort(faster);
+  const mean = kept.reduce((sum, item) => sum + item.pace, 0) / kept.length;
+  const deviation = Math.sqrt(kept.reduce((sum, item) => sum + (item.pace - mean) ** 2, 0) / kept.length);
+  return { fastest: sorted[0].index, slowest: sorted.at(-1).index, best: sorted[0].pace, worst: sorted.at(-1).pace, deviation };
+}
+
 function lapsTable(entry) {
   const laps = entry.laps ?? [];
   if (laps.length < 2) return null;
@@ -442,6 +461,8 @@ function lapsTable(entry) {
     [t("activityStroke"), (lap) => (sport === "rowing" && lap.avgCadence > 0 && lap.distance > 0 && lap.timerSeconds > 0 ? `${displayNumber(lap.distance / ((lap.avgCadence * lap.timerSeconds) / 60), 2)} m` : null)],
     [t("resistance"), (lap) => (lap.resistance ?? entry.resistance ? String(lap.resistance ?? entry.resistance) : null)],
   ].filter(([, cell]) => laps.some((lap, index) => cell(lap, index)));
+  const spread = lapSpread(laps, sport);
+  const paceLabel = metricLabel("pace", sport);
   const table = element("table", "laps-table card-table");
   const head = document.createElement("tr");
   head.append(...columns.map(([label]) => element("th", "", label)));
@@ -449,8 +470,9 @@ function lapsTable(entry) {
   table.tHead.append(head);
   table.tBodies[0].append(...laps.map((lap, index) => {
     const row = document.createElement("tr");
+    const mark = spread?.fastest === index ? "is-fastest" : spread?.slowest === index ? "is-slowest" : "";
     row.append(...columns.map(([label, cell]) => {
-      const td = element("td", "", cell(lap, index) ?? "—");
+      const td = element("td", label === paceLabel && mark ? mark : "", cell(lap, index) ?? "—");
       td.dataset.label = label;
       return td;
     }));
@@ -460,6 +482,13 @@ function lapsTable(entry) {
   const scroll = element("div", "laps-scroll");
   scroll.append(table);
   card.append(element("span", "field-label", t("activityLaps")), scroll);
+  if (spread) {
+    const unit = sport === "cycling" ? "km/h" : "s";
+    card.append(element("p", "field-note activity-lap-spread", t("activityLapSpread", {
+      spread: `±${displayNumber(spread.deviation, 1)} ${unit}`,
+      fastest: paceText(spread.best, sport), slowest: paceText(spread.worst, sport),
+    })));
+  }
   return card;
 }
 
