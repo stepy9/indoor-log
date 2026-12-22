@@ -2049,6 +2049,7 @@ body.is-exercises-page .app-nav button[aria-pressed="true"]:not(.app-nav-exercis
 .activity-actions { display: flex; align-items: center; gap: 8px; flex: none; }
 .activity-body { display: flex; flex-direction: column; gap: 16px; overflow-y: auto; min-height: 0; flex: 1; }
 .activity-body > .card { flex: none; }
+.activity-body > .card > .field-label + .diary-tiles { margin-top: 12px; }
 .activity-dialog .laps-scroll { max-height: none; }
 .activity-tiles { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
 .activity-tiles .diary-tile-value { font-size: var(--fs-xl); }
