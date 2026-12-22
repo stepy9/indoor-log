@@ -1005,6 +1005,8 @@ input.is-invalid[aria-invalid="true"], input.is-invalid[aria-invalid="true"]:foc
 .settings-subhead { margin: 20px 0 0; padding-top: 12px; border-top: 1px solid var(--line); color: var(--ink); font-size: var(--fs-base); font-weight: 700; }
 .settings-subhead + .settings-row { margin-top: 10px; }
 .settings-block > :first-child + .settings-subhead { margin-top: 12px; padding-top: 0; border-top: 0; }
+.workout-group { margin: 14px 0 2px; color: var(--muted); font-size: var(--fs-sm); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.workout-group:first-child { margin-top: 0; }
 .settings-cell { display: grid; gap: 4px; justify-items: start; }
 .settings-cell > .segmented { margin: 0; }
 

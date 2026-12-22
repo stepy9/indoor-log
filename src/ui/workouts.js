@@ -3,7 +3,7 @@
 // a plan pasted as text. An import of a workout of that name splits its laps by its steps.
 import { node } from "./dom.js";
 import { parseKinomapPlan } from "../core.js";
-import { kinomapIdFrom, kinomapLink, noteFromCreator, stepsFromCreator, stepsFromSegments } from "../training.js";
+import { kinomapIdFrom, kinomapLink, noteFromCreator, stepsFromCreator, stepsFromSegments, workoutFromName } from "../training.js";
 import { formatDuration, t } from "./context.js";
 import { intensitySelectElement } from "./intervals.js";
 import { confirmDialog } from "./confirm.js";
@@ -235,6 +235,17 @@ function open({ name, steps, note, kinomapId, taken }, onSave) {
 // adds one. names: the workouts in order; plans: the steps by name; notes: the descriptions by name; ids: the
 // Kinomap ids by name, a name a link to its workout; write({ names, plans, notes, ids }) saves them ("" for an
 // id taken out, so one made for the plan stays out).
+// The groups the workouts show in, by what their names tell the plan, in this order.
+export const workoutGroups = ["tests", "intervals", "drive", "steady", "other"];
+export function workoutGroup(name) {
+  const { kind, extra } = workoutFromName(name);
+  if (kind === "ftpTest" || kind === "ftpTestShort") return "tests";
+  if (kind === "intervals" || extra === "pyramid") return "intervals";
+  if (extra === "drive" || extra === "technique") return "drive";
+  if (kind === "minimal" || extra === "progression") return "steady";
+  return "other";
+}
+
 export function workoutList(names, plans, notes, ids, write) {
   const box = node("div", { class: "workout-list" });
   const save = (nextNames, nextPlans, nextNotes, nextIds = ids) => {
@@ -296,7 +307,12 @@ export function workoutList(names, plans, notes, ids, write) {
     add.addEventListener("click", () => open({ name: "", steps: [], taken: names.map((other) => other.toLowerCase()) }, (result) => {
       save([...names, result.name], { ...plans, [result.name]: result.steps }, result.note ? { ...notes, [result.name]: result.note } : notes, withId(null, result.name, result.kinomapId));
     }));
-    box.replaceChildren(...rows, add);
+    // In groups by kind, each under its heading, the list's own order kept within a group.
+    const grouped = workoutGroups.flatMap((group) => {
+      const inGroup = rows.filter((row, index) => workoutGroup(names[index]) === group);
+      return inGroup.length ? [node("h5", { class: "workout-group" }, t(`workoutGroup_${group}`)), ...inGroup] : [];
+    });
+    box.replaceChildren(...grouped, add);
   };
   render();
   return box;
