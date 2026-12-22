@@ -2041,6 +2041,11 @@ body.is-exercises-page .app-nav button[aria-pressed="true"]:not(.app-nav-exercis
   .fitness-regularity .diary-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .regularity-weeks { gap: 4px; }
   .regularity-count { font-size: var(--fs-lg); }
+  /* A narrow week keeps its number and icon on one line, so every week's count stays level, and a kept week's
+     outline is quieter: eight green frames side by side read heavy. */
+  .regularity-week { padding: 6px 1px; }
+  .regularity-label { white-space: nowrap; letter-spacing: -0.02em; }
+  .regularity-week.is-kept { border-color: color-mix(in srgb, var(--success) 45%, var(--line)); }
 }
 .diary-tile.is-ahead .diary-tile-change { color: var(--success); }
 .diary-tile.is-behind .diary-tile-change { color: var(--danger-ink); }
