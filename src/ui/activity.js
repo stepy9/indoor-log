@@ -26,7 +26,7 @@ import { byId, displayNumber, formatDuration, locale, shortDay, sportLabel, stat
 import { kindLabel } from "./library.js";
 import { perKgText, settingsFor } from "./settings.js";
 import { sessionLines, stretchBlock } from "./recovery.js";
-import { afterWorkout } from "../recovery.js";
+import { afterWorkout, exercises as stretchCatalogue } from "../recovery.js";
 
 // The day stretching after a row came into the app.
 const stretchingSince = "2026-11-18";
@@ -697,6 +697,9 @@ function intensityCard(entry, settings) {
 
 // A chip for a set of exercises done around the row; hovering it, or tapping it on a phone, lists the exercises:
 // their names, or lines given with the repeats or times, under the rounds when more than one.
+// The stretches as the warm-up lists its moves: each with how long it is held, per side for one done on both.
+const stretchLines = (ids) => ids.map((id) => [t(`recovery_${id}`), stretchCatalogue[id] ? [`${stretchCatalogue[id].seconds} s`, stretchCatalogue[id].sides > 1 ? t("sessionPerSide") : ""].filter(Boolean).join(" ") : ""].filter(Boolean).join(" · "));
+
 function sessionChip(label, ids, done, { lines = null, rounds = 1 } = {}) {
   const chip = element("span", `activity-chip${done ? " is-done" : ""}`);
   chip.tabIndex = 0;
@@ -725,7 +728,7 @@ function renderSessions(entry, settings) {
     const strong = sessionLines("strength", day);
     if (strong) box.append(sessionChip(t("exercisesStrength"), [], true, strong));
     const plan = afterWorkout({ benefit: primaryBenefit(entry, settings)?.benefit ?? null, seconds: entry.summary.timerSeconds, day });
-    if (entry.stretched) box.append(sessionChip(t("exercisesStretch"), entry.stretchedExercises ?? plan.exercises, true));
+    if (entry.stretched) box.append(sessionChip(t("exercisesStretch"), [], true, { lines: stretchLines(entry.stretchedExercises ?? plan.exercises) }));
     // Stretching came in on 18 November 2026: an activity before it is not offered one it could not have had.
     else if (day >= stretchingSince) {
       try {
@@ -733,7 +736,7 @@ function renderSessions(entry, settings) {
         if (button) {
           button.className = "activity-chip is-action";
           button.textContent = `▶ ${t("exercisesStretch")} · ${plan.minutes} min`;
-          button.dataset.tip = plan.exercises.map((id) => t(`recovery_${id}`)).join(", ");
+          button.dataset.tip = stretchLines(plan.exercises).map((line) => `• ${line}`).join("\n");
           box.append(button);
         }
       } catch {}
