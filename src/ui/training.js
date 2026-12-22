@@ -116,12 +116,12 @@ function adherenceCard(sport, workouts, log) {
     // each number counts. kind: "Long" or "Intervals".
     const pair = ([done, planned], kind) => {
       const extra = Math.max(0, done - planned);
-      const text = planned ? [of(Math.min(done, planned), planned), ...(extra ? [t("trainingExtra", { count: extra })] : [])].join(" · ") : done ? t("trainingExtraOnly", { count: done }) : "—";
+      const text = planned ? [of(Math.min(done, planned), planned), ...(extra ? [t("trainingExtra", { count: extra })] : [])].join(" ") : done ? t("trainingExtraOnly", { count: done }) : "—";
       const tip = [...(planned ? [t(`trainingTip${kind}`, { done: Math.min(done, planned), planned })] : []), ...(extra ? [t(`trainingTip${kind}Extra`, { count: extra })] : [])].join("\n");
       return { text, tip };
     };
     const rides = week.planned
-      ? { text: [of(week.ridden, week.planned), ...(week.extra ? [t("trainingExtra", { count: week.extra })] : []), ...(week.excused ? [t("weeksExcused", { days: week.excused })] : [])].join(" · "),
+      ? { text: [[of(week.ridden, week.planned), ...(week.extra ? [t("trainingExtra", { count: week.extra })] : [])].join(" "), ...(week.excused ? [t("weeksExcused", { days: week.excused })] : [])].join(" · "),
         tip: [t("trainingTipRides", { done: week.ridden, planned: week.planned }), ...(week.extra ? [t("trainingTipRidesExtra", { count: week.extra })] : []), ...(week.excused ? [t("trainingTipExcused", { count: week.excused })] : [])].join("\n") }
       : { text: t("trainingNoPlan", { count: week.extra }), tip: t("trainingTipNoPlan") };
     const cell = ({ text, tip }) => {
