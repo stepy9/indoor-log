@@ -1186,7 +1186,7 @@ function renderWeeks(history, entries, settings) {
   table.hidden = !list.length;
   const highest = Math.max(1, ...list.map((week) => week.load));
   const head = node("tr");
-  head.append(...[t("fitnessWeek"), t("fitnessWorkouts"), t("lapTime"), ...(target ? [t("fitnessOfTarget", { target: formatDuration(target) })] : []), t("fitnessDistance"), ...(targetKm ? [t("fitnessOfTarget", { target: km(targetKm * 1000) })] : []), t("calories"), t("fitnessLoad"), t("fitnessRamp")].map((label) => node("th", {}, label)));
+  head.append(...[t("fitnessWeek"), t("fitnessWorkouts"), t("lapTime"), ...(target ? [t("fitnessOfTarget", { target: formatDuration(target) })] : []), t("fitnessDistance"), ...(targetKm ? [t("fitnessOfTarget", { target: km(targetKm * 1000) })] : []), t("calories"), t("fitnessLoad"), t("fitnessRamp")].map((label) => node("th", label === t("fitnessLoad") ? { class: "is-load" } : {}, label)));
   const thisMonday = mondayOf(todayKey(zone));
   const excused = excuses();
   const rows = list.map((week) => {
