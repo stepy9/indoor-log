@@ -522,7 +522,7 @@ h2 { margin: 0; font-size: var(--fs-lg); line-height: 1.3; font-weight: 700; let
 .compare-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 12px; }
 /* One segmented switch for every choice of one among few; the picked one stands out as a raised tab. */
 .segmented { display: inline-flex; padding: 3px; border: 1px solid var(--line-strong); border-radius: var(--control-radius); background: var(--surface-2); }
-.segmented button { height: calc(var(--control-h, var(--control)) - 8px); padding: 0 12px; border: 0; border-radius: var(--radius-xs); color: var(--muted); background: transparent; font-size: var(--control-font); font-weight: 600; transition: background .15s, color .15s; }
+.segmented button { height: calc(var(--control-h, var(--control)) - 8px); padding: 0 12px; white-space: nowrap; border: 0; border-radius: var(--radius-xs); color: var(--muted); background: transparent; font-size: var(--control-font); font-weight: 600; transition: background .15s, color .15s; }
 .segmented button:not(:disabled):hover { color: var(--ink); }
 .mode-button { flex: 1; }
 .segmented button[aria-pressed="true"], .segmented button.is-active { color: var(--ink); background: var(--surface); box-shadow: 0 1px 2px rgba(15, 23, 42, .12); }
@@ -1119,7 +1119,7 @@ input.is-invalid[aria-invalid="true"], input.is-invalid[aria-invalid="true"]:foc
   #trendControls { flex-direction: column; align-items: stretch; gap: 8px; }
   #trendControls #trendMetric { width: 100%; }
   #trendControls .segmented { display: flex; }
-  #trendControls .segmented button { flex: 1; }
+  #trendControls .segmented button { flex: 1; padding-inline: 6px; }
 }
 
 /* Phones: the trend's note wraps instead of widening the card; its table drops time and distance and cuts long names. */
