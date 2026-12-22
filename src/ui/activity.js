@@ -101,6 +101,16 @@ const pickedMetrics = (metrics) => {
   return saved.length ? saved : metrics.slice(0, 1);
 };
 
+// Where the warm-up ends: after the laps marked as warm-up when there are any, else after the first 3 minutes
+// (as the time in the plan's band counts it); none for a workout too short to have one.
+function warmupEnd(entry) {
+  const end = entry.records.seconds.at(-1) || 0;
+  const laps = entry.laps ?? [];
+  const last = laps.findLastIndex((lap) => lap.intensity === "warmup");
+  if (last >= 0 && laps[last + 1]) return Math.min(end, (laps[last + 1].startMs - entry.startMs) / 1000);
+  return end > 360 ? 180 : 0;
+}
+
 // The average the dashed line marks: the pace from the distance over the time, the heart rate after the first
 // 3 minutes (as the time in the plan's band is), the others over the whole workout.
 function averageOf(entry, metric) {
@@ -150,14 +160,29 @@ function chart(entry, targets = null) {
     redraw();
   });
   chips.append(averageChip);
+  // Leaving the warm-up out, so the climb at the start does not take the scale and the steady part fills the chart.
+  const warmup = warmupEnd(entry);
+  const skip = warmup > 0 && Boolean(savedDefaults().activitySkipWarmup);
+  if (warmup > 0) {
+    const skipChip = element("button", "fitness-body-chip", t("activitySkipWarmup"));
+    skipChip.type = "button";
+    skipChip.setAttribute("aria-pressed", String(skip));
+    hoverTip(skipChip, t("activitySkipWarmupTip"));
+    skipChip.addEventListener("click", () => {
+      saveDefaults({ activitySkipWarmup: !skip });
+      redraw();
+    });
+    chips.append(skipChip);
+  }
   head.append(element("span", "field-label", t("activityCourse")));
   const end = entry.records.seconds.at(-1) || 1;
+  const start = skip ? warmup : 0;
   const two = picked.length > 1;
   const width = 800;
   const height = 220;
   const pad = { left: 52, right: two ? 52 : 8, top: 16, bottom: 22 };
-  const x = (second) => pad.left + (second / end) * (width - pad.left - pad.right);
-  const smooth = (metric) => downsample(series(entry, metric, { axis: "time", smoothSeconds: 10 }).filter((point) => Number.isFinite(point.y)), 600);
+  const x = (second) => pad.left + ((second - start) / (end - start)) * (width - pad.left - pad.right);
+  const smooth = (metric) => downsample(series(entry, metric, { axis: "time", smoothSeconds: 10 }).filter((point) => point.x >= start && Number.isFinite(point.y)), 600);
   const svg = svgNode("svg");
   svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
   svg.setAttribute("class", "activity-chart");
@@ -174,12 +199,13 @@ function chart(entry, targets = null) {
   const laps = entry.laps ?? [];
   if (laps.length >= 2 && (entry.intervalLaps || laps.some((lap) => lap.intensity && lap.intensity !== "active"))) {
     laps.forEach((lap, index) => {
-      const from = Math.max(0, (lap.startMs - entry.startMs) / 1000);
+      const from = Math.max(start, (lap.startMs - entry.startMs) / 1000);
       const to = Math.min(end, laps[index + 1] ? (laps[index + 1].startMs - entry.startMs) / 1000 : end);
       if (!(to > from)) return;
       const type = lap.intensity ?? "active";
+      const cut = from > (lap.startMs - entry.startMs) / 1000;
       into(back, "rect", { x: x(from) + (index ? 1 : 0), y: 2, width: Math.max(1, x(to) - x(from) - (index ? 1 : 0)), height: 5, class: `activity-chart-band is-${type}` });
-      if (index) into(back, "line", { x1: x(from), x2: x(from), y1: 8, y2: height - pad.bottom, class: `activity-chart-split is-${type}` });
+      if (index && !cut) into(back, "line", { x1: x(from), x2: x(from), y1: 8, y2: height - pad.bottom, class: `activity-chart-split is-${type}` });
     });
   }
   // Each metric with its own scale, as the body chart has them: the first on the left with the grid, the second on
@@ -231,7 +257,7 @@ function chart(entry, targets = null) {
   }).filter(Boolean);
   if (!layers.length) return null;
   const step = end > 3600 ? 900 : end > 1200 ? 300 : 60;
-  for (let second = step; second < end; second += step) {
+  for (let second = (Math.floor(start / step) + 1) * step; second < end; second += step) {
     add("text", { x: x(second), y: height - 6, class: "activity-chart-label", "text-anchor": "middle" }, formatDuration(second));
   }
   // On hover a guide at the moment, a dot on each line and the app's tooltip with the time and every metric then,
@@ -260,7 +286,7 @@ function chart(entry, targets = null) {
   };
   const show = (event) => {
     const box = svg.getBoundingClientRect();
-    const second = Math.min(end, Math.max(0, ((event.clientX - box.left) / box.width * width - pad.left) / (width - pad.left - pad.right) * end));
+    const second = Math.min(end, Math.max(start, start + ((event.clientX - box.left) / box.width * width - pad.left) / (width - pad.left - pad.right) * (end - start)));
     const moment = nearest(layers[0].points, second).x;
     const at = x(moment);
     guide.setAttribute("x1", at);
