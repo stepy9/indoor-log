@@ -893,9 +893,12 @@ function goalBlock(sport) {
 
 // Segmented buttons for one choice: "auto" (null) and the values given, each a value or { value, label };
 // onPick gets the value or null.
-function choiceRow(key, label, values, current, onPick, autoLabel = t("settingsPlanAuto")) {
+// autoAt: where the automatic choice goes among the values, when it stands for one of them (first otherwise).
+function choiceRow(key, label, values, current, onPick, autoLabel = t("settingsPlanAuto"), autoAt = 0) {
   const row = node("div", { class: "segmented settings-days", role: "group", "aria-label": label });
-  for (const item of [{ value: null, label: autoLabel }, ...values.map((value) => (typeof value === "object" ? value : { value, label: String(value) }))]) {
+  const items = values.map((value) => (typeof value === "object" ? value : { value, label: String(value) }));
+  items.splice(autoAt, 0, { value: null, label: autoLabel });
+  for (const item of items) {
     const { value } = item;
     const button = node("button", { type: "button", "aria-pressed": String((current ?? null) === value), "data-key": `${key}-${value ?? "auto"}` }, item.label);
     button.addEventListener("click", () => onPick(value));
@@ -1086,8 +1089,8 @@ function trainingBlock(sport) {
   );
   block.append(node("h5", { class: "settings-subhead" }, t("settingsSectionLighter")));
   row(
-    choice(t("settingsPlanLighter"), t("settingsPlanLighterNote"), choiceRow(`plan-lighter-${sport}`, t("settingsPlanLighter"), [3, 5].map((value) => ({ value, label: t("settingsPlanLighterEvery", { weeks: value }) })).concat({ value: 0, label: t("settingsPlanNever") }), prefs.lighterEvery, (value) => writePlan({ lighterEvery: value }), t("settingsPlanLighterAuto"))),
-    choice(t("settingsPlanLighterBy"), null, choiceRow(`plan-lighter-by-${sport}`, t("settingsPlanLighterBy"), [10, 30, 40].map((value) => ({ value, label: `${value} %` })), prefs.lighterPercent, (value) => writePlan({ lighterPercent: value }), t("settingsPlanLighterByAuto"))),
+    choice(t("settingsPlanLighter"), t("settingsPlanLighterNote"), choiceRow(`plan-lighter-${sport}`, t("settingsPlanLighter"), [3, 5].map((value) => ({ value, label: t("settingsPlanLighterEvery", { weeks: value }) })).concat({ value: 0, label: t("settingsPlanNever") }), prefs.lighterEvery, (value) => writePlan({ lighterEvery: value }), t("settingsPlanLighterAuto"), 1)),
+    choice(t("settingsPlanLighterBy"), null, choiceRow(`plan-lighter-by-${sport}`, t("settingsPlanLighterBy"), [10, 30, 40].map((value) => ({ value, label: `${value} %` })), prefs.lighterPercent, (value) => writePlan({ lighterPercent: value }), t("settingsPlanLighterByAuto"), 1)),
   );
   return block;
 }
