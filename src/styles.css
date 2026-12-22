@@ -2059,7 +2059,7 @@ body.is-exercises-page .app-nav button[aria-pressed="true"]:not(.app-nav-exercis
 .activity-actions .settings-close { width: var(--control); height: var(--control); }
 .activity-chart-card .panel-title-row { margin-bottom: 8px; }
 .activity-chart { display: block; width: 100%; height: auto; cursor: crosshair; touch-action: pan-y; user-select: none; }
-.activity-chart-figure { position: relative; display: grid; gap: 6px; }
+.activity-chart-figure { position: relative; }
 .activity-chart-average-line { stroke-width: 1.3; stroke-dasharray: 6 4; opacity: .8; }
 .activity-chart-average-label { fill: var(--muted); font-size: var(--fs-sm); font-weight: 600; font-variant-numeric: tabular-nums; }
 .activity-chart-average { margin-left: auto; }

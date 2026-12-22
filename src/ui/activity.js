@@ -94,7 +94,7 @@ function tiles(entry, settings) {
   return box;
 }
 
-// The metrics picked for the chart, at most two, each in a chart of its own under the other with one time axis,
+// The metrics picked for the chart, at most two, each on a scale of its own,
 // and whether a dashed line marks each one's average: both remembered.
 const pickedMetrics = (metrics) => {
   const saved = (savedDefaults().activityMetrics ?? []).filter((metric) => metrics.includes(metric)).slice(-2);
@@ -113,7 +113,7 @@ function averageOf(entry, metric) {
 
 // One line over time, the laps' intensities shaded behind it, and what a steady workout was given to hold: a band
 // for a range, a dashed line for the power to start at, with the time kept in the range under the chart.
-// A second metric gets a chart of its own under the first, so power and heart rate are read against each other.
+// A second metric joins it on a scale of its own on the right, so power and heart rate are read against each other.
 function chart(entry, targets = null) {
   const metrics = metricsOf(entry);
   if (!metrics.length || !(entry.records?.seconds?.length > 1)) return null;
@@ -152,26 +152,43 @@ function chart(entry, targets = null) {
   chips.append(averageChip);
   head.append(element("span", "field-label", t("activityCourse")));
   const end = entry.records.seconds.at(-1) || 1;
+  const two = picked.length > 1;
   const width = 800;
-  const pad = { left: 52, right: 8 };
+  const height = 220;
+  const pad = { left: 52, right: two ? 52 : 8, top: 16, bottom: 22 };
   const x = (second) => pad.left + (second / end) * (width - pad.left - pad.right);
-  const laps = entry.laps ?? [];
-  const intervals = laps.length >= 2 && (entry.intervalLaps || laps.some((lap) => lap.intensity && lap.intensity !== "active"));
   const smooth = (metric) => downsample(series(entry, metric, { axis: "time", smoothSeconds: 10 }).filter((point) => Number.isFinite(point.y)), 600);
-
-  // One metric's chart: its own scale, the time labels only under the lowest one.
-  const panel = (metric, first, last) => {
+  const svg = svgNode("svg");
+  svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+  svg.setAttribute("class", "activity-chart");
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", picked.map((metric) => metricLabel(metric, entry.sport)).join(", "));
+  const add = (tag, attributes, text) => svg.appendChild(svgNode(tag, attributes, text));
+  const back = svgNode("g");
+  const grid = svgNode("g");
+  const lines = svgNode("g");
+  svg.append(back, grid, lines);
+  const into = (group, tag, attributes, text) => group.appendChild(svgNode(tag, attributes, text));
+  // Interval laps as the converter's chart shows them: a band along the top coloured by the lap's type
+  // and a dashed line where each one starts. A steady row's distance laps are left out.
+  const laps = entry.laps ?? [];
+  if (laps.length >= 2 && (entry.intervalLaps || laps.some((lap) => lap.intensity && lap.intensity !== "active"))) {
+    laps.forEach((lap, index) => {
+      const from = Math.max(0, (lap.startMs - entry.startMs) / 1000);
+      const to = Math.min(end, laps[index + 1] ? (laps[index + 1].startMs - entry.startMs) / 1000 : end);
+      if (!(to > from)) return;
+      const type = lap.intensity ?? "active";
+      into(back, "rect", { x: x(from) + (index ? 1 : 0), y: 2, width: Math.max(1, x(to) - x(from) - (index ? 1 : 0)), height: 5, class: `activity-chart-band is-${type}` });
+      if (index) into(back, "line", { x1: x(from), x2: x(from), y1: 8, y2: height - pad.bottom, class: `activity-chart-split is-${type}` });
+    });
+  }
+  // Each metric with its own scale, as the body chart has them: the first on the left with the grid, the second on
+  // the right, the labels in the line's colour.
+  const layers = picked.map((metric, index) => {
     const points = smooth(metric);
     if (points.length < 2) return null;
     const color = `var(--compare-${metrics.indexOf(metric) + 1})`;
-    const height = (picked.length > 1 ? 150 : 220) + (last ? 0 : -22) + (first ? 0 : -8);
-    const top = first ? 16 : 8;
-    const bottom = last ? 22 : 0;
-    const svg = svgNode("svg");
-    svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
-    svg.setAttribute("class", "activity-chart");
-    svg.setAttribute("role", "img");
-    svg.setAttribute("aria-label", metricLabel(metric, entry.sport));
+    const right = index === 1;
     const target = targets?.[metric] ?? null;
     const mean = average ? averageOf(entry, metric) : null;
     // The target stays in view even where the workout kept away from it.
@@ -186,60 +203,42 @@ function chart(entry, targets = null) {
     const inverted = metric === "pace" && entry.sport !== "cycling";
     const y = (value) => {
       const share = (value - low) / (high - low);
-      return top + (inverted ? share : 1 - share) * (height - top - bottom);
+      return pad.top + (inverted ? share : 1 - share) * (height - pad.top - pad.bottom);
     };
-    const add = (tag, attributes, text) => svg.appendChild(svgNode(tag, attributes, text));
-    // Interval laps as the converter's chart shows them: a band along the top coloured by the lap's type
-    // and a dashed line where each one starts. A steady row's distance laps are left out.
-    if (intervals) {
-      laps.forEach((lap, index) => {
-        const from = Math.max(0, (lap.startMs - entry.startMs) / 1000);
-        const to = Math.min(end, laps[index + 1] ? (laps[index + 1].startMs - entry.startMs) / 1000 : end);
-        if (!(to > from)) return;
-        const type = lap.intensity ?? "active";
-        if (first) add("rect", { x: x(from) + (index ? 1 : 0), y: 2, width: Math.max(1, x(to) - x(from) - (index ? 1 : 0)), height: 5, class: `activity-chart-band is-${type}` });
-        if (index) add("line", { x1: x(from), x2: x(from), y1: first ? 8 : 0, y2: height - bottom, class: `activity-chart-split is-${type}` });
-      });
-    }
     // Round values on the axis (1, 2 or 5 times a power of ten apart), so a label sits where its number is.
-    const rough = (high - low) / (picked.length > 1 ? 3 : 4);
+    const rough = (high - low) / 4;
     const power = 10 ** Math.floor(Math.log10(rough));
     const tick = [1, 2, 5, 10].map((factor) => factor * power).find((candidate) => candidate >= rough);
     for (let value = Math.ceil(low / tick) * tick; value <= high; value += tick) {
-      add("line", { x1: pad.left, x2: width - pad.right, y1: y(value), y2: y(value), class: "activity-chart-grid" });
-      add("text", { x: pad.left - 6, y: y(value) + 4, class: "activity-chart-label", "text-anchor": "end", ...(picked.length > 1 ? { style: `fill: ${color}` } : {}) },
+      if (!right) into(grid, "line", { x1: pad.left, x2: width - pad.right, y1: y(value), y2: y(value), class: "activity-chart-grid" });
+      into(grid, "text", { x: right ? width - pad.right + 6 : pad.left - 6, y: y(value) + 4, class: "activity-chart-label", "text-anchor": right ? "start" : "end", ...(two ? { style: `fill: ${color}` } : {}) },
         inverted ? formatDuration(value) : displayNumber(value, tick < 1 ? 1 : 0));
     }
     if (target?.range) {
-      add("rect", { x: pad.left, width: width - pad.left - pad.right, y: Math.min(y(target.range[0]), y(target.range[1])), height: Math.abs(y(target.range[0]) - y(target.range[1])), class: "activity-chart-target" });
+      into(back, "rect", { x: pad.left, width: width - pad.left - pad.right, y: Math.min(y(target.range[0]), y(target.range[1])), height: Math.abs(y(target.range[0]) - y(target.range[1])), class: "activity-chart-target" });
     } else if (target) {
-      add("line", { x1: pad.left, x2: width - pad.right, y1: y(target.value), y2: y(target.value), class: "activity-chart-target-line" });
+      into(back, "line", { x1: pad.left, x2: width - pad.right, y1: y(target.value), y2: y(target.value), class: "activity-chart-target-line" });
     }
-    if (last) {
-      const step = end > 3600 ? 900 : end > 1200 ? 300 : 60;
-      for (let second = step; second < end; second += step) {
-        add("text", { x: x(second), y: height - 6, class: "activity-chart-label", "text-anchor": "middle" }, formatDuration(second));
-      }
-    }
-    add("path", { d: points.map((point, index) => `${index ? "L" : "M"}${x(point.x).toFixed(1)},${y(point.y).toFixed(1)}`).join(""), class: "activity-chart-line", style: `stroke: ${color}` });
-    // The average as a dashed line with its value at the right end, over the line or under it where there is room.
+    into(lines, "path", { d: points.map((point, at) => `${at ? "L" : "M"}${x(point.x).toFixed(1)},${y(point.y).toFixed(1)}`).join(""), class: "activity-chart-line", style: `stroke: ${color}` });
+    // The average as a dashed line in the line's colour with its value at the right end, over the line or under it.
     if (Number.isFinite(mean)) {
-      add("line", { x1: pad.left, x2: width - pad.right, y1: y(mean), y2: y(mean), class: "activity-chart-average-line", style: `stroke: ${color}` });
+      into(lines, "line", { x1: pad.left, x2: width - pad.right, y1: y(mean), y2: y(mean), class: "activity-chart-average-line", style: `stroke: ${color}` });
       const text = metric === "cadence" ? valueText(mean, cadenceUnit(entry.sport), 0) : metricText(mean, metric, entry.sport);
-      const above = y(mean) - top > 18;
-      add("text", { x: width - pad.right - 4, y: above ? y(mean) - 6 : y(mean) + 15, class: "activity-chart-average-label", "text-anchor": "end" }, `Ø ${text}`);
+      const above = y(mean) - pad.top > 18;
+      into(lines, "text", { x: width - pad.right - 4, y: above ? y(mean) - 6 : y(mean) + 15, class: "activity-chart-average-label", "text-anchor": "end", style: `fill: ${color}` }, `Ø ${text}`);
     }
-    const guide = add("line", { y1: top, y2: height - bottom, class: "activity-chart-guide", visibility: "hidden" });
-    const dot = add("circle", { r: 4, class: "activity-chart-dot", visibility: "hidden", style: `fill: ${color}` });
-    return { metric, svg, points, y, guide, dot, target };
-  };
-  const panels = picked.map((metric, index) => panel(metric, index === 0, index === picked.length - 1)).filter(Boolean);
-  if (!panels.length) return null;
-
-  // On hover a guide at the moment in every chart, a dot on each line and the app's tooltip with the time and every
-  // metric then, the ones shown first; by touch a tap or a sideways drag, kept after the finger lifts until a tap elsewhere.
-  const shown = panels.map((item) => [item.metric, item.points]);
-  const all = [...shown, ...metrics.filter((metric) => !picked.includes(metric)).map((metric) => [metric, smooth(metric)])];
+    return { metric, points, y, color, target };
+  }).filter(Boolean);
+  if (!layers.length) return null;
+  const step = end > 3600 ? 900 : end > 1200 ? 300 : 60;
+  for (let second = step; second < end; second += step) {
+    add("text", { x: x(second), y: height - 6, class: "activity-chart-label", "text-anchor": "middle" }, formatDuration(second));
+  }
+  // On hover a guide at the moment, a dot on each line and the app's tooltip with the time and every metric then,
+  // the ones shown first; by touch a tap or a sideways drag, kept after the finger lifts until a tap elsewhere.
+  const guide = add("line", { y1: pad.top, y2: height - pad.bottom, class: "activity-chart-guide", visibility: "hidden" });
+  for (const layer of layers) layer.dot = add("circle", { r: 4, class: "activity-chart-dot", visibility: "hidden", style: `fill: ${layer.color}` });
+  const all = [...layers.map((layer) => [layer.metric, layer.points]), ...metrics.filter((metric) => !picked.includes(metric)).map((metric) => [metric, smooth(metric)])];
   const nearest = (list, second) => {
     let lo = 0;
     let hi = list.length - 1;
@@ -256,23 +255,22 @@ function chart(entry, targets = null) {
   tooltip.hidden = true;
   const hide = () => {
     tooltip.hidden = true;
-    for (const item of panels) {
-      item.guide.setAttribute("visibility", "hidden");
-      item.dot.setAttribute("visibility", "hidden");
-    }
+    guide.setAttribute("visibility", "hidden");
+    for (const layer of layers) layer.dot.setAttribute("visibility", "hidden");
   };
   const show = (event) => {
-    const box = panels[0].svg.getBoundingClientRect();
+    const box = svg.getBoundingClientRect();
     const second = Math.min(end, Math.max(0, ((event.clientX - box.left) / box.width * width - pad.left) / (width - pad.left - pad.right) * end));
-    const at = x(nearest(panels[0].points, second).x);
-    for (const item of panels) {
-      const point = nearest(item.points, second);
-      item.guide.setAttribute("x1", at);
-      item.guide.setAttribute("x2", at);
-      item.guide.setAttribute("visibility", "visible");
-      item.dot.setAttribute("cx", x(point.x));
-      item.dot.setAttribute("cy", item.y(point.y));
-      item.dot.setAttribute("visibility", "visible");
+    const moment = nearest(layers[0].points, second).x;
+    const at = x(moment);
+    guide.setAttribute("x1", at);
+    guide.setAttribute("x2", at);
+    guide.setAttribute("visibility", "visible");
+    for (const layer of layers) {
+      const point = nearest(layer.points, second);
+      layer.dot.setAttribute("cx", x(point.x));
+      layer.dot.setAttribute("cy", layer.y(point.y));
+      layer.dot.setAttribute("visibility", "visible");
     }
     const row = (metric, value) => {
       const line = element("div", "diary-tooltip-row");
@@ -281,29 +279,29 @@ function chart(entry, targets = null) {
       line.append(element("span", "", metricLabel(metric, entry.sport)), element("strong", "", text ?? "—"));
       return line;
     };
-    tooltip.replaceChildren(element("div", "diary-tooltip-when", formatDuration(nearest(panels[0].points, second).x)),
+    tooltip.replaceChildren(element("div", "diary-tooltip-when", formatDuration(moment)),
       ...all.filter(([, list]) => list.length).map(([metric, list]) => row(metric, nearest(list, second).y)));
     tooltip.hidden = false;
     const left = (at / width) * box.width;
     tooltip.style.left = `${Math.max(8, left + 14 + tooltip.offsetWidth > box.width - 8 ? left - tooltip.offsetWidth - 14 : left + 14)}px`;
     tooltip.style.top = "12px";
   };
-  figure.addEventListener("pointerdown", (event) => {
+  svg.addEventListener("pointerdown", (event) => {
     if (event.pointerType !== "mouse") show(event);
   });
-  figure.addEventListener("pointermove", show);
-  figure.addEventListener("pointerleave", (event) => {
+  svg.addEventListener("pointermove", show);
+  svg.addEventListener("pointerleave", (event) => {
     if (event.pointerType === "mouse") hide();
   });
   const away = (event) => {
     if (!card.isConnected) return document.removeEventListener("pointerdown", away);
-    if (event.pointerType !== "mouse" && !figure.contains(event.target)) hide();
+    if (event.pointerType !== "mouse" && !svg.contains(event.target)) hide();
   };
   document.addEventListener("pointerdown", away);
-  figure.append(...panels.map((item) => item.svg), tooltip);
+  figure.append(svg, tooltip);
   card.append(head, chips, figure);
-  for (const item of panels) {
-    if (item.target) card.append(element("p", "activity-chart-note", (panels.length > 1 ? `${metricLabel(item.metric, entry.sport)}: ` : "") + targetText(item.target, item.metric, entry.sport)));
+  for (const layer of layers) {
+    if (layer.target) card.append(element("p", "activity-chart-note", (two ? `${metricLabel(layer.metric, entry.sport)}: ` : "") + targetText(layer.target, layer.metric, entry.sport)));
   }
   return card;
 }
