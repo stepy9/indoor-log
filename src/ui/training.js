@@ -112,18 +112,17 @@ function adherenceCard(sport, workouts, log) {
   for (const week of [...weeks].reverse()) {
     if (!week.planned && !week.extra) continue;
     const row = node("tr");
-    // Done of planned with any more as extra, or what was done without a plan for it; a tooltip says in words what
-    // each number counts. kind: "Long" or "Intervals".
+    // Done over planned, more than planned reading at a glance as more; a tooltip says in words what each number
+    // counts. kind: "Long" or "Intervals".
     const pair = ([done, planned], kind) => {
-      const extra = Math.max(0, done - planned);
-      const text = planned ? [of(Math.min(done, planned), planned), ...(extra ? [t("trainingExtra", { count: extra })] : [])].join(" ") : done ? t("trainingExtraOnly", { count: done }) : "—";
-      const tip = [...(planned ? [t(`trainingTip${kind}`, { done: Math.min(done, planned), planned })] : []), ...(extra ? [t(`trainingTip${kind}Extra`, { count: extra })] : [])].join("\n");
+      const text = planned || done ? of(done, planned) : "—";
+      const tip = planned || done ? t(`trainingTip${kind}`, { done, planned }) : "";
       return { text, tip };
     };
     const rides = week.planned
-      ? { text: [[of(week.ridden, week.planned), ...(week.extra ? [t("trainingExtra", { count: week.extra })] : [])].join(" "), ...(week.excused ? [t("weeksExcused", { days: week.excused })] : [])].join(" · "),
-        tip: [t("trainingTipRides", { done: week.ridden, planned: week.planned }), ...(week.extra ? [t("trainingTipRidesExtra", { count: week.extra })] : []), ...(week.excused ? [t("trainingTipExcused", { count: week.excused })] : [])].join("\n") }
-      : { text: t("trainingNoPlan", { count: week.extra }), tip: t("trainingTipNoPlan") };
+      ? { text: [of(week.ridden + week.extra, week.planned), ...(week.excused ? [t("weeksExcused", { days: week.excused })] : [])].join(" · "),
+        tip: [t("trainingTipRides", { done: week.ridden + week.extra, planned: week.planned }), ...(week.extra ? [t("trainingTipRidesExtra", { count: week.extra })] : []), ...(week.excused ? [t("trainingTipExcused", { count: week.excused })] : [])].join("\n") }
+      : { text: of(week.extra, 0), tip: t("trainingTipNoPlan") };
     const cell = ({ text, tip }) => {
       const td = node("td");
       td.append(hoverTip(node("span", {}, text), tip));
