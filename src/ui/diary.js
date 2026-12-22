@@ -8,7 +8,7 @@ import { aerobicEffect, benefitGroup, benefitGroups, benefits, focusAdvice, focu
 import { saveDefaults, savedDefaults } from "./preferences.js";
 import { byId, dayFormat, displayNumber, formatDuration, sportLabel, t, zone } from "./context.js";
 import { kindLabel } from "./library.js";
-import { steadyGuide, trainingPlan, zoneGroups } from "./fitness.js";
+import { healthBands, steadyGuide, trainingPlan, zoneGroups } from "./fitness.js";
 import { bodyHistory, bodyToday, enterBodyValue, kinomapIds, ownPlans, settingsFor } from "./settings.js";
 import { kinomapLink } from "../training.js";
 import { workoutProfile } from "./workouts.js";
@@ -722,6 +722,12 @@ function drawBars(buckets, groups, metric, height) {
   }
   children.push(svgNode("line", { x1: left, x2: width - right, y1: top + plotHeight, y2: top + plotHeight, class: "diary-axis" }));
   children.push(svgNode("text", { x: left - 8, y: top + plotHeight + 4, class: "diary-axis-label" }, "0"));
+  // The days of illness and injury behind a week's or a month's days, so a gap in the bars tells its reason; a year's
+  // bars are whole months, which a few days would not fill.
+  if (view.period !== "year") {
+    const indexOf = new Map(buckets.map((bucket, index) => [bucket.key, index]));
+    children.unshift(...healthBands(buckets[0].key, buckets.at(-1).key, (key) => left + slot * indexOf.get(key) + slot / 2, slot, { top, height: plotHeight }));
+  }
   // A week keeps all its days, by the weekday alone when the date does not fit.
   const shortWeek = view.period === "week" && slot < 44;
   const labelWidth = { year: 30, week: shortWeek ? 0 : 44 }[view.period] ?? 22;

@@ -1134,8 +1134,8 @@ function healthTexts(days) {
 const healthMarks = (days) => healthTexts(days).map(({ icon, count, text }) => tipOn(node("span", { class: "fitness-week-health", role: "img", "aria-label": text }, `${icon} ${count}`), text));
 
 // The days of illness and injury from to, up to today, as bands behind a chart, each with its icon where it fits.
-// xFor: a day's middle; dayWidth: a day's width.
-function healthBands(from, to, xFor, dayWidth, { top, height }) {
+// xFor: a day's middle; dayWidth: a day's width. The diary's chart draws them too.
+export function healthBands(from, to, xFor, dayWidth, { top, height }) {
   const today = todayKey(zone);
   return healthSpells(excuses(), from, to < today ? to : today).flatMap((spell) => {
     const left = xFor(spell.from) - dayWidth / 2;
