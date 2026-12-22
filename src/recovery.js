@@ -3,7 +3,7 @@
 // The set runs as timed steps with a short rest between. No DOM here, so it is tested on its own; the names and
 // how-tos live in i18n under recovery_<id> and recoveryHow_<id>.
 
-import { dayMs, mondayOf, noon } from "./dates.js";
+import { addDays, dayKey, dayMs, mondayOf, noon } from "./dates.js";
 import { routineExercises } from "./routine-exercises.js";
 import { breathPhases } from "./breathing.js";
 import { bodyFromLines } from "./figure-body.js";
@@ -501,6 +501,16 @@ const hardBenefits = new Set(["threshold", "vo2max", "anaerobic", "sprint"]);
 // The set after a workout: { set, cooldown, exercises, minutes }. benefit is the primary benefit or null,
 // seconds the workout's time, day its day for the set's turn. A hard workout asks first for a few easy minutes on
 // the machine; a recovery or a short one gets the short set, a longer steady one the fuller set.
+// Whether the stretching after a workout of the day can still be done: on its day, or until noon the next day (done
+// that evening and Done forgotten); later it is not offered, so the stretching counted is stretching done after the
+// ride. day: "YYYY-MM-DD"; now: ms.
+export function stretchStillOpen(day, now, timeZone = "UTC") {
+  const today = dayKey(now, timeZone);
+  if (today === day) return true;
+  const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone }).format(now));
+  return today === addDays(day, 1) && hour < 12;
+}
+
 export function afterWorkout({ benefit = null, seconds = 0, day = null }) {
   const hard = hardBenefits.has(benefit);
   const set = hard ? "hard" : benefit === "recovery" || seconds < 45 * 60 ? "easy" : "long";

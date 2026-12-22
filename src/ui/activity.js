@@ -26,7 +26,7 @@ import { byId, displayNumber, formatDuration, locale, shortDay, sportLabel, stat
 import { kindLabel } from "./library.js";
 import { perKgText, settingsFor } from "./settings.js";
 import { sessionLines, stretchBlock } from "./recovery.js";
-import { afterWorkout, exercises as stretchCatalogue } from "../recovery.js";
+import { afterWorkout, exercises as stretchCatalogue, stretchStillOpen } from "../recovery.js";
 
 // The day stretching after a row came into the app.
 const stretchingSince = "2026-11-18";
@@ -729,8 +729,9 @@ function renderSessions(entry, settings) {
     if (strong) box.append(sessionChip(t("exercisesStrength"), [], true, strong));
     const plan = afterWorkout({ benefit: primaryBenefit(entry, settings)?.benefit ?? null, seconds: entry.summary.timerSeconds, day });
     if (entry.stretched) box.append(sessionChip(t("exercisesStretch"), [], true, { lines: stretchLines(entry.stretchedExercises ?? plan.exercises) }));
-    // Stretching came in on 18 November 2026: an activity before it is not offered one it could not have had.
-    else if (day >= stretchingSince) {
+    // Stretching came in on 18 November 2026: an activity before it is not offered one it could not have had; nor is
+    // one past noon of the next day.
+    else if (day >= stretchingSince && stretchStillOpen(dayKey(entry.startMs, zone), Date.now(), zone)) {
       try {
         const button = stretchBlock(entry, settings).querySelector("button");
         if (button) {

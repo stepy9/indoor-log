@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { afterWorkout, exerciseCatalog as exerciseCatalogOf, exercises, restSeconds, steps, switchSeconds } from "../src/recovery.js";
+import { afterWorkout, exerciseCatalog as exerciseCatalogOf, exercises, restSeconds, steps, stretchStillOpen, switchSeconds } from "../src/recovery.js";
 
 test("afterWorkout picks the set by the benefit and the length", () => {
   assert.equal(afterWorkout({ benefit: "recovery", seconds: 3600 }).set, "easy");
@@ -266,4 +266,12 @@ test("every tempo's words are written in both languages", async () => {
       assert.ok(translations[language][`paceSay_${word}`] && translations[language][`paceShow_${word}`], `${id} ${word} ${language}`);
     }
   }
+});
+
+test("the stretching can be done on the workout's day and until noon the next day", () => {
+  const at = (iso) => Date.parse(iso);
+  assert.equal(stretchStillOpen("2026-12-21", at("2026-12-21T22:30:00+01:00"), "Europe/Prague"), true);
+  assert.equal(stretchStillOpen("2026-12-21", at("2026-12-22T11:59:00+01:00"), "Europe/Prague"), true);
+  assert.equal(stretchStillOpen("2026-12-21", at("2026-12-22T12:00:00+01:00"), "Europe/Prague"), false);
+  assert.equal(stretchStillOpen("2026-12-21", at("2026-12-23T08:00:00+01:00"), "Europe/Prague"), false);
 });
