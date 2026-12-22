@@ -409,7 +409,7 @@ function renderLoadChart(history, settings) {
   const ahead = next ? goalForecast(history, next.goal.day, next.plan.restFrom) : [];
   const days = [...past, ...ahead];
   byId("fitnessLoadEmpty").hidden = days.length > 0;
-  chart.hidden = !days.length;
+  chart.toggleAttribute("hidden", !days.length);
   view.layout = null;
   if (!days.length) return;
   const width = Math.max(320, Math.round(chart.parentElement.getBoundingClientRect().width) || 1000);
@@ -626,7 +626,7 @@ function renderCurve(current, previous, earlier, settings) {
   }
   const has = curve.some((point) => point.value != null);
   byId("fitnessCurveEmpty").hidden = has;
-  chart.hidden = !has;
+  chart.toggleAttribute("hidden", !has);
   byId("fitnessCurveLegend").hidden = !has || !before.some((point) => point.value != null);
   renderCurveTable(curve, before, settings);
   if (!has) return;
@@ -698,7 +698,7 @@ function renderFtpChart(settings) {
   }).filter((line) => line.points.length || line.efforts.length);
   const has = lines.length > 0;
   byId("fitnessFtpEmpty").hidden = has;
-  chart.hidden = !has;
+  chart.toggleAttribute("hidden", !has);
   byId("fitnessFtpLegend").replaceChildren(...(lines.length > 1 ? lines.map((line) => {
     const key = node("span", { class: "fitness-key" });
     const swatch = node("span", { class: "fitness-swatch" });
@@ -1284,9 +1284,13 @@ function renderEfficiency(entries) {
   renderEfficiencyHeart(results, bpm);
   const valueOf = (result) => (atHeart ? outputAtHeartRate(result, bpm) : result.efficiency);
   const points = results.map((item) => ({ entry: item.entry, ms: item.entry.startMs, value: valueOf(item.result), heart: item.result.heart })).filter((point) => point.value != null).sort((a, b) => a.ms - b.ms);
-  const has = points.length > 0;
-  chart.hidden = !has;
-  byId("fitnessEfficiencyEmpty").hidden = has;
+  // Two dots tell nothing over months: the chart waits for three, the least a trend is drawn from, and says till then
+  // how many workouts counted and why so few (only steady ones over 30 minutes do).
+  const has = points.length >= 3;
+  chart.toggleAttribute("hidden", !has);
+  const empty = byId("fitnessEfficiencyEmpty");
+  empty.hidden = has;
+  empty.textContent = points.length ? t("fitnessEfficiencyFew", { count: points.length }) : t("fitnessDecouplingEmpty");
   byId("fitnessEfficiencySummary").textContent = "";
   if (!has) return;
   const outputUnit = by === "power" ? "W" : "m/min";
@@ -1392,7 +1396,7 @@ function renderTechnique(entries) {
   }));
   const points = all.filter((point) => shown(point.result.band));
   const chart = byId("fitnessTechniqueChart");
-  chart.hidden = !points.length;
+  chart.toggleAttribute("hidden", !points.length);
   const empty = byId("fitnessTechniqueEmpty");
   empty.hidden = points.length > 0;
   empty.textContent = t("techniqueEmpty");
@@ -1413,7 +1417,8 @@ function renderTechnique(entries) {
 function renderEfficiencyHeart(results, bpm) {
   const atHeart = view.efficiencyBy === "heart";
   for (const button of document.querySelectorAll("[data-efficiency-by]")) button.setAttribute("aria-pressed", String(button.dataset.efficiencyBy === view.efficiencyBy));
-  byId("fitnessEfficiencyBy").hidden = !results.length;
+  // The switch only with the chart: below three workouts there is nothing to switch.
+  byId("fitnessEfficiencyBy").hidden = results.length < 3;
   const select = byId("fitnessEfficiencyHeart");
   select.hidden = !atHeart || bpm == null;
   byId("fitnessEfficiencyNote").hidden = atHeart;

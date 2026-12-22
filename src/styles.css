@@ -2422,3 +2422,6 @@ body.is-exercises-page .app-nav button[aria-pressed="true"]:not(.app-nav-exercis
 
 /* The Training tab's week tables as cards on a phone; a column a week leaves empty (no note) shows no label. */
 @media (max-width: 640px) { .training-weeks.card-table td:empty { display: none; } }
+
+/* A chart (an svg) set hidden goes: the browser hides only HTML elements by the attribute, an svg kept its height. */
+svg[hidden] { display: none; }
