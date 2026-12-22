@@ -208,7 +208,7 @@ test("the plan's Kinomap workouts are picked from their names", () => {
   const missing = pickWorkouts(defaultKinomapWorkouts.rowing, { repeats: 9, minutes: 2 });
   assert.equal(missing.intervals, null);
   assert.equal(missing.wanted, "9x2 min");
-  assert.deepEqual(pickWorkouts([], null), { intervals: null, ftpTestShort: null, ftpTest: null, minimal: null, extras: [], pyramid: null, progression: null, technique: null, wanted: null });
+  assert.deepEqual(pickWorkouts([], null), { intervals: null, ftpTestShort: null, ftpTest: null, minimal: null, extras: [], pyramid: null, progression: null, technique: null, drive: null, wanted: null });
 });
 
 test("the FTP from the latest 20-minute test after the one typed is 95 % of its best 20 minutes", () => {
@@ -416,4 +416,19 @@ test("spells of illness and injury, split by a gap, by the reason and by the ran
     { reason: "illness", from: "2026-12-05", to: "2026-12-07" },
   ]);
   assert.deepEqual(healthSpells(undefined, "2026-11-30", "2026-12-07"), []);
+});
+
+test("a drive workout is known by its name, picked by the usual length and scored by its efforts' power per stroke", () => {
+  assert.equal(workoutFromName("Síla záběru 20 min").extra, "drive");
+  const names = ["Síla záběru 30 min", "Síla záběru 20 min"];
+  assert.equal(pickWorkouts(names, null, 13).drive, "Síla záběru 20 min");
+  assert.equal(pickWorkouts(names, null, 25).drive, "Síla záběru 30 min");
+  // Four efforts at 19 strokes: three at 95 W or more (5 W per stroke), one at 85 W.
+  const laps = [{ seconds: 180, power: 80, cadence: 22, intensity: "warmup" },
+    ...[100, 96, 85, 95].flatMap((power) => [{ seconds: 120, power, cadence: 19, intensity: "active" }, { seconds: 120, power: 60, cadence: 20, intensity: "recovery" }])];
+  const scored = scoreWorkout({ minutes: 20, kind: "intervals", extra: "drive", driveRepeats: 4, heart: null, drift: null, laps }, { type: "drive", drive: { wattsPerStroke: 5 } });
+  assert.equal(scored.as, "drive");
+  assert.equal(scored.swapped, false);
+  assert.deepEqual(scored.parts.map((part) => [part.key, part.share]), [["repeats", 1], ["push", 0.75]]);
+  assert.equal(scored.score, 88);
 });

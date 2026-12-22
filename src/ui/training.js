@@ -116,7 +116,9 @@ function adherenceCard(sport, workouts, log) {
   const of = (done, total) => t("trainingOf", { done, total });
   const table = node("table", { class: "laps-table training-weeks training-adherence-weeks card-table" });
   const headRow = node("tr");
-  headRow.append(...["trainingWeek", "trainingRides", "trainingLong", "trainingIntervals", "exercisesWarmup", "trainingDrills", "exercisesStretch", "exercisesStrength", "trainingScore"].map((key) => node("th", {}, t(key))));
+  // The drive workouts' column once a week planned or rode one.
+  const drives = weeks.some((week) => week.drive?.[0] || week.drive?.[1]);
+  headRow.append(...["trainingWeek", "trainingRides", "trainingLong", "trainingIntervals", ...(drives ? ["trainingDrive"] : []), "exercisesWarmup", "trainingDrills", "exercisesStretch", "exercisesStrength", "trainingScore"].map((key) => node("th", {}, t(key))));
   table.append(node("thead"), node("tbody"));
   table.tHead.append(headRow);
   for (const week of [...weeks].reverse()) {
@@ -149,6 +151,7 @@ function adherenceCard(sport, workouts, log) {
       cell(rides),
       cell(pair(week.long, "Long")),
       cell(pair(week.intervals, "Intervals")),
+      ...(drives ? [cell(pair(week.drive, "Drive"))] : []),
       node("td", {}, ridesOf(warmups)),
       // The drills against their voluntary aim of twice a week, from the week they were first done.
       node("td", {}, drills.length && sunday >= drills[0] ? of(before(drills), drillsPerWeek) : "—"),
@@ -571,7 +574,8 @@ function outlookCard(plan) {
   card.append(node("span", { class: "field-label" }, t("trainingOutlook")));
   const table = node("table", { class: "laps-table training-weeks card-table" });
   const headRow = node("tr");
-  headRow.append(...["trainingWeek", "trainingLong", "trainingIntervals", "trainingOutlookNote"].map((key) => node("th", {}, t(key))));
+  const drives = plan.outlook.some((week) => week.drive);
+  headRow.append(...["trainingWeek", "trainingLong", "trainingIntervals", ...(drives ? ["trainingDrive"] : []), "trainingOutlookNote"].map((key) => node("th", {}, t(key))));
   table.append(node("thead"), node("tbody"));
   table.tHead.append(headRow);
   plan.outlook.forEach((week, index) => {
@@ -586,6 +590,7 @@ function outlookCard(plan) {
       node("td", {}, `${index === 0 ? t("planThisWeek") : weekNumber(week.monday)} · ${dayFormat(week.monday, { day: "numeric", month: "numeric" })}`),
       node("td", {}, `${week.longCount > 1 ? `${week.longCount} × ` : ""}${week.longMinutes} min`),
       node("td", {}, String(week.intervals)),
+      ...(drives ? [node("td", {}, String(week.drive))] : []),
       node("td", {}, notes.join(" · ")),
     );
     table.tBodies[0].append(row);
@@ -692,7 +697,7 @@ function render() {
   const plan = result?.plan ?? null;
   const log = planLog(sport);
   const scored = view.entries.filter((entry) => entry.sport === sport).map((entry) => ({ entry, day: dayKey(entry.startMs, zone), result: scoreFor(entry, plan, settings) }));
-  const workouts = scored.map(({ entry, day, result: item }) => ({ day, minutes: (entry.summary?.timerSeconds ?? 0) / 60, kind: workoutKind(entry), ftpTest: item?.as === "ftpTest", score: item?.score ?? null, stretched: Boolean(entry.stretched) }));
+  const workouts = scored.map(({ entry, day, result: item }) => ({ day, minutes: (entry.summary?.timerSeconds ?? 0) / 60, kind: workoutKind(entry), ftpTest: item?.as === "ftpTest", drive: workoutFromName(entry.name ?? "").extra === "drive", score: item?.score ?? null, stretched: Boolean(entry.stretched) }));
   const cards = [];
   const fatigue = fatigueByFeel(view.entries.filter((entry) => entry.sport === sport).map((entry) => ({ day: dayKey(entry.startMs, zone), rpe: entry.summary?.workoutRpe ?? null, feel: entry.summary?.workoutFeel ?? null, avgHeartRate: entry.summary?.avgHeartRate ?? null })), todayKey(zone));
   const ftpCard = ftpTestCard(sport, view.entries.filter((entry) => entry.sport === sport), settings, openActivity);

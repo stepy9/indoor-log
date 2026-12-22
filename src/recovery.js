@@ -528,7 +528,7 @@ const warmups = {
   short: { core: ["catCow"], pool: ["armSwings", "squat", "bridge", "hipHinge", "legSwings"], take: 2, seconds: { catCow: 30, squat: 30 } },
   full: { core: ["catCow", "armSwings", "bridge", "hipHinge", "squat", "legSwings"], pool: [], take: 0, seconds: { catCow: 45 } },
 };
-const hardTypes = new Set(["intervals", "ftpTestShort", "ftpTest", "goal"]);
+const hardTypes = new Set(["intervals", "drive", "ftpTestShort", "ftpTest", "goal"]);
 
 // The warm-up for a planned day's type: { set, exercises, seconds, minutes, onRower }; onRower the easy minutes
 // on the machine to go on with, before the efforts of a hard day. day: the planned day, for the short set's turn.
@@ -667,7 +667,7 @@ export function sessionDetail(kind, logged, day, log = {}, feels = {}) {
 // an easy one: no intervals, FTP test, goal or opener planned, and not the goal's week (taper "final").
 // log: { "YYYY-MM-DD": true }; type: today's planned type or null for a day without one.
 // { due, done: this week's count, rest: why not ("enough", "today", "yesterday", "hard", "taper") }.
-const hardDays = new Set(["intervals", "ftpTestShort", "ftpTest", "goal", "opener"]);
+const hardDays = new Set(["intervals", "drive", "ftpTestShort", "ftpTest", "goal", "opener"]);
 export function strengthToday(log = {}, today, { type = null, taper = null } = {}) {
   const monday = mondayOf(today);
   const yesterday = new Date(noon(today) - dayMs).toISOString().slice(0, 10);

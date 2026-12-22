@@ -102,6 +102,7 @@ export function plannedDay(type, plan) {
     cadence: plan.cadence ?? null,
     watts: plan.startWatts ?? null,
     intervals: plan.intervals ? { repeats: plan.intervals.repeats, minutes: plan.intervals.minutes, rest: plan.intervals.rest, watts: plan.intervals.watts ?? null } : null,
+    drive: { wattsPerStroke: driveWattsPerStroke },
   };
 }
 
@@ -129,12 +130,16 @@ export function timeInRange(seconds, values, range, skip = 0) {
   return total >= 60 ? { below: times.below / total, inside: times.inside / total, above: times.above / total } : null;
 }
 
+// The power per stroke a drive workout's efforts aim at: watts over the stroke rate (see technique.js).
+export const driveWattsPerStroke = 5;
+
 // The score parts' weights, by the kind scored as.
 const weights = {
   steady: { zone: 50, time: 30, drift: 20 },
   intervals: { repeats: 40, power: 40, rest: 20 },
   ftpTest: { even: 60, time: 40 },
   minimal: { easy: 60, time: 40 },
+  drive: { repeats: 50, push: 50 },
 };
 
 // A score from parts { key: share 0–1 or null }: the weighted average of those known, 0–100; null without any.
@@ -178,6 +183,20 @@ export function scoreWorkout(facts, planned, fallback = null, eased = null) {
     const even = part("even", fade == null ? null : clamp(1 - (Math.abs(fade) - 0.05) / 0.15), { fade: fade == null ? null : round(fade * 100) });
     const time = part("time", minutes && facts.testMinutes ? clamp(facts.testMinutes / minutes) : null, { done: facts.testMinutes ? round(facts.testMinutes) : null, planned: minutes });
     score = weighted("ftpTest", { even, time });
+  } else if (facts.extra === "drive") {
+    // A drive workout: its efforts (the laps marked active, else those well over the workout's middle power) done, and
+    // how many of them pushed the power per stroke aimed at.
+    as = "drive";
+    const aim = targets.drive?.wattsPerStroke ?? driveWattsPerStroke;
+    const powers = facts.laps.map((lap) => lap.power).filter((value) => value > 0).sort((a, b) => a - b);
+    const middle = powers.length ? powers[Math.floor(powers.length / 2)] : 0;
+    const marked = facts.laps.some((lap) => lap.intensity === "active");
+    const work = facts.laps.filter((lap) => lap.seconds >= 90 && lap.power > 0 && (marked ? lap.intensity === "active" : lap.power >= middle * 1.1));
+    const efforts = facts.driveRepeats ?? null;
+    const repeats = part("repeats", efforts ? clamp(work.length / efforts) : null, { done: work.length, planned: efforts });
+    const hit = work.filter((lap) => lap.cadence > 0 && lap.power / lap.cadence >= aim).length;
+    const push = part("push", work.length && !eased ? hit / work.length : null, { hit, of: work.length, aim });
+    score = weighted("drive", { repeats, push });
   } else if ((facts.kind === "intervals" || facts.extra === "pyramid") && targets.intervals) {
     // A pyramid's efforts are of 1 to 3 minutes, five of them: counted from the shortest.
     as = facts.extra === "pyramid" ? "pyramid" : "intervals";
@@ -228,7 +247,7 @@ export function scoreWorkout(facts, planned, fallback = null, eased = null) {
   // Another kind than planned is no fault: scored as ridden, only told.
   // An extra in place of its kind is no swap: a pyramid for intervals, a progression or a drill for a steady day.
   const inPlace = (as === "minimal" || as === "progression" || as === "technique") ? type === "usual" || type === "long"
-    : as === "pyramid" ? type === "intervals" : as === "ftpTest" ? type?.startsWith("ftpTest") : false;
+    : as === "drive" ? type === "drive" : as === "pyramid" ? type === "intervals" : as === "ftpTest" ? type?.startsWith("ftpTest") : false;
   const swapped = Boolean(type) && type !== as && !inPlace;
   return { score, as, planned: type, swapped, approx: !planned, eased, parts };
 }
@@ -248,6 +267,7 @@ export function weekAdherence(log, workouts, monday, today, excuses = {}) {
   const longPlanned = count("long");
   const longDone = inWeek.filter((workout) => workout.kind === "steady" && log[workout.day]?.longMinutes && workout.minutes >= log[workout.day].longMinutes * 0.9).length;
   const intervalsDone = inWeek.filter(isIntervalSession).length;
+  const driveDone = inWeek.filter((workout) => workout.drive).length;
   const scores = inWeek.map((workout) => workout.score).filter(Number.isFinite);
   return {
     monday,
@@ -257,6 +277,7 @@ export function weekAdherence(log, workouts, monday, today, excuses = {}) {
     excused: days.filter((day) => log[day] && excuses[day] && !riddenOn(day)).length,
     long: [Math.min(longDone, Math.max(longPlanned, longDone)), longPlanned],
     intervals: [intervalsDone, count("intervals")],
+    drive: [driveDone, count("drive")],
     score: scores.length ? round(mean(scores)) : null,
   };
 }
@@ -665,7 +686,7 @@ export function workoutFromName(name) {
   if (efforts) return { kind: "intervals", ...efforts };
   // The extras the plan knows: a pyramid of efforts, a steady ride building at its end, a drill of stroke rates.
   const minutes = Number(/(\d+)\s*min\s*$/i.exec(name)?.[1]) || null;
-  const extra = /pyramid/i.test(name) ? "pyramid" : /progres/i.test(name) ? "progression" : /techni/i.test(name) ? "technique" : null;
+  const extra = /pyramid/i.test(name) ? "pyramid" : /progres/i.test(name) ? "progression" : /techni/i.test(name) ? "technique" : /s[ií]la\s+z[aá]b[eě]r/i.test(name) ? "drive" : null;
   return { kind: "extra", extra, minutes };
 }
 
@@ -674,8 +695,9 @@ export const progressionBuild = 8;
 
 // The workouts to ride for the plan, from the names of those made: the interval workout of the planned efforts, the
 // two FTP tests, the least workout, and the rest as extras; each null when none fits. intervals: the plan's
-// { repeats, minutes }. { intervals, ftpTestShort, ftpTest, minimal, extras: [name], wanted: "6x2 min" }.
-export function pickWorkouts(names, intervals) {
+// { repeats, minutes }. { intervals, ftpTestShort, ftpTest, minimal, extras: [name], wanted: "6x2 min" }. The drive
+// workout: the longest made up to half again the usual minutes (20 at the least), else the shortest.
+export function pickWorkouts(names, intervals, usualMinutes = null) {
   const list = (names ?? []).map((name) => name.trim()).filter(Boolean).map((name) => ({ name, ...workoutFromName(name) }));
   const first = (test) => list.find(test)?.name ?? null;
   return {
@@ -687,6 +709,11 @@ export function pickWorkouts(names, intervals) {
     pyramid: first((item) => item.extra === "pyramid"),
     progression: first((item) => item.extra === "progression"),
     technique: first((item) => item.extra === "technique"),
+    drive: (() => {
+      const drives = list.filter((item) => item.extra === "drive").sort((a, b) => (a.minutes ?? 0) - (b.minutes ?? 0));
+      const most = Math.max(20, (usualMinutes ?? 0) * 1.5);
+      return (drives.filter((item) => (item.minutes ?? 0) <= most).at(-1) ?? drives[0])?.name ?? null;
+    })(),
     wanted: intervals ? `${intervals.repeats}x${intervals.minutes} min` : null,
   };
 }

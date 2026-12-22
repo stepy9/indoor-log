@@ -22,7 +22,8 @@ const tenthUp = (km) => Math.ceil(km * 10 - 1e-9) / 10;
 // { longPerWeek: 1–3, longDays: [weekday], intervalDays: [weekday], longTargetMinutes, longStepMinutes, usualMinutes, intervalsPerWeek: 0–3,
 // intervalType: "short" | "medium" | "tempo", lighterEvery: 3–5 or 0 for never, lighterPercent: 10–40,
 // minimalMinutes: 0 for none, ftpTestWeeks: 4–12, weeklyHours, weeklyKm, restAfterLongMinutes: the length from which
-// a longer workout keeps intervals off the days next to it (0: always; 60 when not set) }. A step makes the longer workouts grow
+// a longer workout keeps intervals off the days next to it (0: always; 60 when not set), drivePerWeek: 0–1, a drive
+// workout (heavy strokes at a low rate, for the legs' push) a week }. A step makes the longer workouts grow
 // by minutes, not by 10 %; the target caps them.
 export const planPrefLimits = { longPerWeek: [1, 3], longTargetMinutes: [10, 240], longStepMinutes: [1, 30], usualMinutes: [5, 120], intervalsPerWeek: [0, 3], minimalMinutes: [0, 30], restAfterLongMinutes: [0, 240] };
 
@@ -235,6 +236,15 @@ export function nextStep({ workouts, form = 0, ramp = 0, ftp = null, today, focu
   intervals.due = intervals.due && intervalsThisWeek < intervalsMax;
   const longDone = thisWeek.filter((workout) => workout.kind === "steady" && workout.km >= long.fromKm - 0.05).length;
   const doneLong = longDone >= long.count;
+  // The drive workout: once a week when set, as a hard day of its own; none on the way back after illness, in a week
+  // of the FTP test or the goal's, nor while something holds the hard days back.
+  const drivesThisWeek = thisWeek.filter((workout) => workout.drive).length;
+  const driveMax = prefs.drivePerWeek > 0 && !sick && !ftpTest?.due && taper !== "final" ? 1 : 0;
+  const drive = {
+    max: driveMax,
+    done: drivesThisWeek,
+    due: drivesThisWeek < driveMax && !["tired", "unwell", "hrvLow", "shortSleep", "illnessSigns"].some((hold) => holds.includes(hold)),
+  };
   // The FTP tests' at the usual speed: the effort with a warm-up of ten minutes and five easy after.
   const ftpTestKm = { ftpTestShort: tenthUp(kmFor(5 + 15)), ftpTest: tenthUp(kmFor(20 + 15)) };
   // The least to ride on a day without the will or the strength: easy, for the habit. Ten minutes unless set; 0 is none.
@@ -270,7 +280,8 @@ export function nextStep({ workouts, form = 0, ramp = 0, ftp = null, today, focu
     const fewer = isLighter || weekTaper === "final";
     const intervalsCount = testWeek ? 0 : intervalsSet ? (fewer ? Math.min(1, prefs.intervalsPerWeek) : prefs.intervalsPerWeek) : fewer || focus === "intense" || gameIn(monday) ? 1 : 2;
     const goalInWeek = goalDay && goalDay >= monday && goalDay < addDays(monday, 7) ? goalDay : null;
-    outlook.push({ monday, lighter: isLighter, taper: weekTaper, goal: goalInWeek, longMinutes: minutesOf(tenthUp(grownKm)), longCount: weekTaper === "final" ? 1 : index === 0 ? long.count : prefs.longPerWeek > 0 ? prefs.longPerWeek : 1, ftpTest: testWeek, intervals: intervalsCount });
+    outlook.push({ monday, lighter: isLighter, taper: weekTaper, goal: goalInWeek, longMinutes: minutesOf(tenthUp(grownKm)), longCount: weekTaper === "final" ? 1 : index === 0 ? long.count : prefs.longPerWeek > 0 ? prefs.longPerWeek : 1, ftpTest: testWeek, intervals: intervalsCount,
+      drive: index === 0 ? driveMax : prefs.drivePerWeek > 0 && !testWeek && weekTaper !== "final" ? 1 : 0 });
   }
 
   return {
@@ -294,6 +305,7 @@ export function nextStep({ workouts, form = 0, ramp = 0, ftp = null, today, focu
     tooHard,
     focus,
     intervals,
+    drive,
     minimal,
     ftpTest,
     outlook,
@@ -343,7 +355,9 @@ export function trainingDays(workouts, today, chosen = null) {
 // The next seven days from today laid out by a plan of nextStep: on the training days not yet trained on, the
 // longer workout on the last of them (a weekend day first), intervals mid-way and never the day after the longer
 // one, the usual workout on the rest. A longer workout already done this week moves to the next week's days.
-// [{ day, type: "long" | "intervals" | "usual" }]
+// [{ day, type: "long" | "intervals" | "drive" | "usual" }]
+// The drive workout when due: on a usual day, not the day after a longer workout that tires nor next to a hard day
+// (intervals, an FTP test) or a game, as far from them as can be, this week's days first; a usual day always stays.
 // Days excused ({ "YYYY-MM-DD": excuse }) are no training days: the workouts go to the others.
 // swaps: { "YYYY-MM-DD": "YYYY-MM-DD" }, two days whose workouts trade places, laid out first as above; a pair with a
 // day no longer open (ridden, excused, gone by) or with the goal or its opener in it is left as laid out.
@@ -427,6 +441,18 @@ export function weekPlan(plan, workouts, today, days, excused = {}, swaps = {}) 
     picks.push(pick);
   }
   for (const day of picks) types.set(day, "intervals");
+  if (plan.drive?.due) {
+    const hard = (day) => ["intervals", "ftpTestShort", "ftpTest", "long"].includes(types.get(day));
+    const fits = (day) => types.get(day) === "usual" && !nearGoal(day) && !afterGame(day) && !beforeGame(day)
+      && !(hard(addDays(day, 1)) && types.get(addDays(day, 1)) !== "long") && !(hard(addDays(day, -1)) && (types.get(addDays(day, -1)) !== "long" || tires));
+    const usual = open.filter((day) => types.get(day) === "usual");
+    const fitting = usual.length >= 2 ? usual.filter(fits) : [];
+    const taken = open.filter(hard);
+    const apart = (day) => (taken.length ? Math.min(...taken.map((other) => Math.abs(noon(other) - noon(day)))) : 0);
+    const pool = fitting.filter((day) => day < nextMonday).length ? fitting.filter((day) => day < nextMonday) : fitting;
+    const pick = [...pool].sort((a, b) => apart(b) - apart(a) || a.localeCompare(b))[0];
+    if (pick) types.set(pick, "drive");
+  }
   // The goal itself, and the day before it a short easy ride with a few efforts at the goal's pace, to open up.
   if (goal && types.has(goal)) types.set(goal, "goal");
   if (goal && types.has(addDays(goal, -1))) types.set(addDays(goal, -1), "opener");
@@ -450,7 +476,7 @@ export function nextWeekPlan(plan, workouts, today, days, excused = {}, swaps = 
   const game = plan.games?.days.some((day) => day >= monday && day < addDays(monday, 7));
   const most = plan.intervals.max ?? 1;
   const max = plan.intervals.set ? most : game ? Math.min(most, 1) : most + (plan.intervals.gameTook && most > 0 ? 1 : 0);
-  const ahead = { ...plan, longDone: 0, doneLong: false, ftpTest: null, intervals: { ...plan.intervals, max, done: 0, due: max > 0 } };
+  const ahead = { ...plan, longDone: 0, doneLong: false, ftpTest: null, intervals: { ...plan.intervals, max, done: 0, due: max > 0 }, drive: plan.drive ? { ...plan.drive, done: 0, due: plan.drive.max > 0 } : plan.drive };
   return {
     plan: ahead,
     days: weekPlan(ahead, workouts, monday, days, excused, swaps),
@@ -508,7 +534,8 @@ export function weekKmByKind(checklist, plan, kindOf = (workout) => ridingKind(w
   for (const item of checklist) {
     if (item.status === "done") for (const workout of item.workouts) parts[kindOf(workout)].done += workout.km;
     else if (item.status === "planned") {
-      const kind = item.type?.startsWith("ftpTest") ? "ftpTest" : item.type === "long" || item.type === "intervals" ? item.type : "usual";
+      // A drive workout is hard work with rests, as intervals are, and counts with them (as its ride does, see ridingKind).
+      const kind = item.type?.startsWith("ftpTest") ? "ftpTest" : item.type === "drive" ? "intervals" : item.type === "long" || item.type === "intervals" ? item.type : "usual";
       parts[kind].ahead += plannedKm(item.type, plan);
     }
   }
@@ -538,7 +565,7 @@ export function weekChecklist(plan, workouts, today, days, excused = {}, swaps =
   const ahead = new Map(weekPlan(plan, workouts, today, days, excused, swaps).map((item) => [item.day, item.type]));
   return week.flatMap((day) => {
     const done = workouts.filter((workout) => workout.day === day);
-    if (done.length) return [{ day, status: "done", type: done.some((workout) => workout.ftpTest) ? "ftpTest" : done.some((workout) => workout.kind === "intervals") ? "intervals" : done.some((workout) => plan && workout.km >= plan.long.fromKm - 0.05) ? "long" : "usual", workouts: done }];
+    if (done.length) return [{ day, status: "done", type: done.some((workout) => workout.ftpTest) ? "ftpTest" : done.some((workout) => workout.drive) ? "drive" : done.some((workout) => workout.kind === "intervals") ? "intervals" : done.some((workout) => plan && workout.km >= plan.long.fromKm - 0.05) ? "long" : "usual", workouts: done }];
     if (plan?.games?.days.includes(day) && day !== plan.goal) return [{ day, status: "game", type: null, workouts: [] }];
     if (!days.includes(weekdayOf(day)) && day !== plan?.goal && !ahead.has(day)) return plan?.games?.off.includes(day) && day >= today ? [{ day, status: "gameOff", type: null, workouts: [] }] : [];
     if (day < today) return [{ day, status: "missed", type: null, workouts: [] }];
@@ -556,7 +583,7 @@ export function planRuleBreaks(days, shortDone = null, tires = true, games = [])
   const typeOn = new Map(days.map((item) => [item.day, item.type]));
   const breaks = [];
   for (const { day, type } of days) {
-    const hard = (tires && type === "intervals") || type?.startsWith("ftpTest");
+    const hard = (tires && (type === "intervals" || type === "drive")) || type?.startsWith("ftpTest");
     if (hard && typeOn.get(addDays(day, -1)) === "long") breaks.push({ day, rule: "afterLong" });
     if ((type === "long" || type === "intervals" || type?.startsWith("ftpTest")) && games.includes(addDays(day, -1))) breaks.push({ day, rule: "afterGame" });
     if (type === "ftpTest") {

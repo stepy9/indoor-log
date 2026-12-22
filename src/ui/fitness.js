@@ -16,7 +16,7 @@ import { anyTraining, hasTraining, keepPlan, planLog } from "./score.js";
 import { excuseIcons, excuses, swaps } from "./excuse.js";
 import { gameDays, withHardGames } from "../games.js";
 import { gameAnswers, gameSettings } from "./games.js";
-import { defaultKinomapWorkouts, comeback, healthDays, healthReasons, healthSpells, healthWeekDays, pickWorkouts, recentlyUnwell, withAddedWorkouts } from "../training.js";
+import { defaultKinomapWorkouts, workoutFromName, comeback, healthDays, healthReasons, healthSpells, healthWeekDays, pickWorkouts, recentlyUnwell, withAddedWorkouts } from "../training.js";
 import { regularity } from "../regularity.js";
 import { goalFor, yearProgress } from "../year-goal.js";
 import { bandText, strokeBands, strokeDistances } from "../technique.js";
@@ -178,7 +178,9 @@ export function trainingPlan(entries, chosen = "all") {
       seconds: entry.summary?.timerSeconds ?? 0,
       kind: workoutKind(entry),
       // Meant as intervals: picked so by hand or laid out so by the plan; only these grow the repeats.
-      intervalsMeant: !isFtpTest(entry) && (entry.kind === "intervals" || log[dayKey(entry.startMs, zone)]?.type === "intervals"),
+      // A drive workout, by its name or by the day it was planned on: a hard day of its own, not intervals.
+      drive: workoutFromName(entry.name ?? "").extra === "drive" || log[dayKey(entry.startMs, zone)]?.type === "drive",
+      intervalsMeant: !isFtpTest(entry) && workoutFromName(entry.name ?? "").extra !== "drive" && (entry.kind === "intervals" || log[dayKey(entry.startMs, zone)]?.type === "intervals"),
       // An FTP test, by its name (the Kinomap workouts made for it carry "FTP" in theirs) or its kind.
       ftpTest: isFtpTest(entry),
       decoupling: decoupling(entry)?.percent ?? null,
@@ -204,7 +206,7 @@ export function trainingPlan(entries, chosen = "all") {
   const outside = gameSettings();
   const gamesFrom = addDays(mondayOf(todayKey(zone)), -1);
   const games = withHardGames(gameDays(outside, gameAnswers(entries), excuses(), gamesFrom, outlookWeeks * 7 + 1), settings.otherLoads.filter((item) => item.day >= gamesFrom));
-  const plan = last ? nextStep({ workouts, games: games?.days ?? [], form: last.fitness - last.fatigue, ramp: last.fitness - (history.at(-8)?.fitness ?? last.fitness), ftp: currentFtp(settings, sport), today: todayKey(zone), focus, prefs: { ...planPrefs(settings, sport), start: span.period?.start ?? null }, lastFtpTest: lastFtpTyped(settings, sport), unwell: recentlyUnwell(excuses(), todayKey(zone)), hrvLow: hrvOn(hrvDays(bodyHistory().hrv), todayKey(zone))?.status === "low", shortSleep: (sleepOn(bodyHistory().sleep, todayKey(zone)) ?? Infinity) < shortSleepHours, illnessSigns: Boolean(illnessSigns(bodyHistory(), todayKey(zone))), comeback: comeback(excuses(), todayKey(zone), entries.map((entry) => dayKey(entry.startMs, zone))), goal: settings.sports[sport]?.goal?.day ?? null }) : null;
+  const plan = last ? nextStep({ workouts, games: games?.days ?? [], form: last.fitness - last.fatigue, ramp: last.fitness - (history.at(-8)?.fitness ?? last.fitness), ftp: currentFtp(settings, sport), today: todayKey(zone), focus, prefs: { ...planPrefs(settings, sport), start: span.period?.start ?? null, drivePerWeek: drivePerWeek(settings, sport) }, lastFtpTest: lastFtpTyped(settings, sport), unwell: recentlyUnwell(excuses(), todayKey(zone)), hrvLow: hrvOn(hrvDays(bodyHistory().hrv), todayKey(zone))?.status === "low", shortSleep: (sleepOn(bodyHistory().sleep, todayKey(zone)) ?? Infinity) < shortSleepHours, illnessSigns: Boolean(illnessSigns(bodyHistory(), todayKey(zone))), comeback: comeback(excuses(), todayKey(zone), entries.map((entry) => dayKey(entry.startMs, zone))), goal: settings.sports[sport]?.goal?.day ?? null }) : null;
   if (!plan) return null;
   plan.games = games;
   // Those Garmin recorded, with their load.
@@ -226,7 +228,7 @@ export function trainingPlan(entries, chosen = "all") {
     ?? (plan.steadyWatts ? Math.round((plan.steadyWatts[0] + plan.steadyWatts[1]) / 10) * 5 : null);
   plan.cadence = steadyCadence[sport] ?? null;
   // The Kinomap creator's workouts to ride: the sport's list as set, the ones made for the plan until then.
-  plan.kinomap = pickWorkouts(kinomapWorkouts(settings, sport), plan.intervals);
+  plan.kinomap = pickWorkouts(kinomapWorkouts(settings, sport), plan.intervals, plan.usual.minutes);
   const weekdays = trainingDays(workouts, todayKey(zone), settings.sports[sport]?.trainingDays);
   const excused = excuses();
   // Workouts swapped by hand between two days trade places.
@@ -244,6 +246,13 @@ export function kinomapWorkouts(settings, sport) {
 }
 
 // The sport's training settings for the plan, with the weekly volume.
+// The drive workouts a week: as set, else one once the sport's Kinomap list has a drive workout (Síla záběru).
+function drivePerWeek(settings, sport) {
+  const set = settings.sports[sport]?.plan?.drivePerWeek;
+  if (Number.isInteger(set)) return set;
+  return kinomapWorkouts(settings, sport).some((name) => workoutFromName(name).extra === "drive") ? 1 : 0;
+}
+
 function planPrefs(settings, sport) {
   const own = settings.sports[sport] ?? {};
   return { ...(own.plan ?? {}), weeklyHours: own.weeklyHours ?? null, weeklyKm: own.weeklyKm ?? null };

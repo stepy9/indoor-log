@@ -10,7 +10,7 @@ import { byId, dayFormat, displayNumber, formatDuration, sportLabel, t, zone } f
 import { kindLabel } from "./library.js";
 import { healthBands, steadyGuide, trainingPlan, zoneGroups } from "./fitness.js";
 import { bodyHistory, bodyToday, enterBodyValue, kinomapIds, ownPlans, settingsFor } from "./settings.js";
-import { kinomapLink } from "../training.js";
+import { driveWattsPerStroke, kinomapLink } from "../training.js";
 import { workoutProfile } from "./workouts.js";
 import { hrvDays, hrvOn } from "../hrv.js";
 import { shortSleepHours, sleepDebtOn, sleepParts } from "../sleep.js";
@@ -79,7 +79,7 @@ export function plannedText(plan, sport, type, { detail = false } = {}) {
 // The Kinomap workout for the day: its name, or for intervals none made yet, the name to give one.
 function kinomapPart(plan, type) {
   const picked = plan.kinomap;
-  if (!picked || !(type === "intervals" || type.startsWith("ftpTest"))) return "";
+  if (!picked || !(type === "intervals" || type === "drive" || type.startsWith("ftpTest"))) return "";
   const name = picked[type];
   if (name) return ` · ${t("planKinomap", { name })}`;
   return type === "intervals" ? ` · ${t("planKinomapMissing", { name: `Intervaly ${picked.wanted}` })}` : "";
@@ -97,6 +97,7 @@ function plannedWords(plan, sport, type, detail) {
   return type === "ftpTestShort" ? t("planFtpTestShort")
     : type === "ftpTest" ? t("planFtpTest")
     : type === "long" ? t("planLong", { from: km(plan.long.fromKm), to: km(plan.long.toKm), minutes: plan.long.minutes }) + steady
+    : type === "drive" ? t("planDrive", { aim: driveWattsPerStroke, watts: driveWattsPerStroke * 19 })
     : type === "intervals" ? t(`planIntervalsKind_${plan.intervals.kind}`) + t("planIntervals", { repeats: plan.intervals.repeats, minutes: plan.intervals.minutes, rest: plan.intervals.rest }) + watts(plan.intervals.watts) + planLevelText(plan.levels?.intervals)
     : t("planUsual", { km: km(plan.usual.km), minutes: plan.usual.minutes }) + steady;
 }
@@ -108,6 +109,7 @@ export function plannedShort(plan, type) {
   if (type === "usual") return t("planShortUsual", { km: km(plan.usual.km) });
   if (type === "long") return t("planShortLong", { from: km(plan.long.fromKm), to: km(plan.long.toKm) });
   if (type === "intervals") return plan.kinomap?.intervals ?? t("planShortIntervals", { repeats: plan.intervals.repeats, minutes: plan.intervals.minutes });
+  if (type === "drive") return plan.kinomap?.drive ?? t("scorePlanned_drive");
   if (type.startsWith("ftpTest") && plan.kinomap?.[type]) return plan.kinomap[type];
   return null;
 }
@@ -138,6 +140,19 @@ export function plannedTip(plan, sport, type, title) {
     parts.push({ label: t("planTipRest"), value: t("planTipMinutes", { minutes: rest }), color: "var(--compare-3)" });
     parts.push({ label: t("planTipCooldown"), value: t("planTipMinutes", { minutes: 5 }), color: "var(--compare-1)" });
     if (plan.levels?.intervals != null) parts.push({ label: t("planTipLevel"), value: level(plan.levels.intervals) });
+  } else if (type === "drive") {
+    // The efforts as the drive workout's steps have them, with the watts that make the power per stroke aimed at.
+    const steps = plannedSteps(plan, sport, type) ?? [];
+    const minutes = (item) => t("planTipMinutes", { minutes: Math.round((item?.seconds ?? 0) / 60) });
+    const work = steps.filter((item) => item.intensity === "active");
+    const rate = work[0]?.target ?? 19;
+    const warmup = steps.find((item) => item.intensity === "warmup");
+    const rest = steps.find((item) => item.intensity === "recovery");
+    const cooldown = steps.find((item) => item.intensity === "cooldown");
+    if (warmup) parts.push({ label: t("planTipWarmup"), value: minutes(warmup), color: "var(--compare-4)" });
+    parts.push({ label: t("planTipWork"), value: `${work.length ? `${work.length}× ${minutes(work[0])} · ` : ""}${rate} SPM · ≥ ${driveWattsPerStroke * rate} W`, color: "var(--compare-2)" });
+    if (rest) parts.push({ label: t("planTipRest"), value: minutes(rest), color: "var(--compare-3)" });
+    if (cooldown) parts.push({ label: t("planTipCooldown"), value: minutes(cooldown), color: "var(--compare-1)" });
   } else return null;
   const missing = type === "intervals" && plan.kinomap && !plan.kinomap.intervals ? t("planKinomapMissing", { name: `Intervaly ${plan.kinomap.wanted}` }) : null;
   return { total: title, detail: missing, parts };

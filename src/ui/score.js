@@ -8,6 +8,7 @@ import { saveDefaults, savedDefaults } from "./preferences.js";
 import { zone } from "./context.js";
 import { excuses } from "./excuse.js";
 import { feelLog } from "./feel.js";
+import { ownPlans } from "./settings.js";
 
 // Why the day was ridden easier on purpose, set at any time, before or after: illness, injury or fatigue given as
 // the day's reason, else the day's feel 2 or less. { reason } or { feel }, or null.
@@ -70,11 +71,13 @@ export function workoutFacts(entry, heart, planned) {
     minutes: (entry.summary?.timerSeconds ?? 0) / 60,
     extra,
     extraMinutes: extra === "progression" || extra === "technique" ? named.minutes : null,
+    // A drive workout's efforts: those of its saved steps, else four in 20 minutes and five in 30 or more.
+    driveRepeats: extra === "drive" ? (ownPlans(entry.sport)[(entry.name ?? "").replace(/^Kinomap\s*-\s*/i, "").trim()]?.filter((item) => item.intensity === "active").length || (named.minutes >= 30 ? 5 : 4)) : null,
     kind: workoutKind(entry),
     ftpTest,
     heart: heartTimes,
     drift: decoupling(entry)?.percent ?? null,
-    laps: (entry.laps ?? []).map((lap) => ({ seconds: lap.timerSeconds ?? (lap.endMs - lap.startMs) / 1000, power: lap.avgPower ?? null })),
+    laps: (entry.laps ?? []).map((lap) => ({ seconds: lap.timerSeconds ?? (lap.endMs - lap.startMs) / 1000, power: lap.avgPower ?? null, cadence: lap.avgCadence ?? null, intensity: lap.intensity ?? null })),
     testMinutes: test?.minutes ?? null,
     testHalves: test?.halves ?? null,
   };

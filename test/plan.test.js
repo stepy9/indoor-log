@@ -547,3 +547,22 @@ test("the notes beside the plan do not contradict each other", () => {
   assert.equal(planAdvice(plan({ holds: ["hrvLow"], intervals: { max: 1, gameTook: true } }), today).game, "plain");
   assert.equal(planAdvice(plan({ intervals: { max: 1, gameTook: true } }), today).game, "one");
 });
+
+test("weekPlan lays a drive workout once a week when set, on a usual day away from the hard ones", () => {
+  const plan = nextStep({ workouts: weeks(5), today: "2026-11-09", prefs: { drivePerWeek: 1 } });
+  assert.deepEqual(plan.drive, { max: 1, done: 0, due: true });
+  const types = (days) => weekPlan(plan, weeks(5), "2026-11-09", days).map((item) => item.type);
+  assert.deepEqual(types([0, 1, 3, 5]), ["usual", "intervals", "drive", "long"]);
+  // Never next to intervals, and a usual day always stays: with three days none.
+  assert.equal(types([0, 1, 2, 3, 4, 5, 6]).filter((type) => type === "drive").length, 1);
+  assert.deepEqual(types([0, 2, 4]), ["intervals", "usual", "long"]);
+  // Done this week: none more; not set: none at all; a drive ride is no interval workout.
+  const ridden = weeks(5).concat({ day: "2026-11-09", km: 2, seconds: 1200, kind: "intervals", drive: true });
+  const after = nextStep({ workouts: ridden, today: "2026-11-10", prefs: { drivePerWeek: 1 } });
+  assert.equal(after.drive.due, false);
+  assert.equal(after.intervals.done, 0);
+  assert.equal(weekChecklist(after, ridden, "2026-11-10", [0, 1, 3, 5])[0].type, "drive");
+  assert.equal(nextStep({ workouts: weeks(5), today: "2026-11-09" }).drive.max, 0);
+  // Ill: none.
+  assert.equal(nextStep({ workouts: weeks(5), today: "2026-11-09", prefs: { drivePerWeek: 1 }, unwell: true }).drive.max, 0);
+});
