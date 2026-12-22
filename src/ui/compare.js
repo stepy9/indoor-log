@@ -1,11 +1,13 @@
 import { allEntries, cleanEntries } from "./entries.js";
 import { cadenceUnit, metricLabel, metricText, signedText, valueText } from "./units.js";
 import { svgNode } from "./dom.js";
-import { dayMs, noon } from "../dates.js";
-import { rerenderFitness, setupFitness, showFitness } from "./fitness.js";
+import { addDays, dayKey, dayMs, noon } from "../dates.js";
+import { healthBands, rerenderFitness, setupFitness, showFitness } from "./fitness.js";
+import { healthReasons } from "../training.js";
+import { excuses } from "./excuse.js";
 import { rerenderTraining, setupTraining, showTraining, trainingShown } from "./training.js";
 import { bestAverage, bestTime, downsample, effortDistances, groupTrend, inLengthRange, invertedMetric, movingAverage, rangesFor, recordFlags, trendDirection, trendDistances, trendIsTime, trendMetrics, trendValue, paceFrom, powerDurations, series, workoutKind, workoutKinds, sliceEntry, lapValue, levelValues } from "../analysis.js";
-import { weekNumber } from "../diary.js";
+import { periodRange, weekNumber } from "../diary.js";
 import { sameIntervals, sameName, sameWorkoutHistory } from "../same-workout.js";
 import { byId, displayNumber, formatDuration, locale, shortDateTime, shortDay, sportLabel, t, zone } from "./context.js";
 import { editButton, kindBadge, kindLabel } from "./library.js";
@@ -814,6 +816,8 @@ function renderTrendChart() {
   };
   chart.setAttribute("viewBox", `0 0 ${width} ${height}`);
   chart.setAttribute("height", String(height));
+  // The days of illness and injury behind the line, as in the diary and Analysis, so a fall tells its reason.
+  chart.append(...healthBands(dayKey(minX, zone), dayKey(maxX, zone), (key) => xFor(noon(key)), (plotWidth * dayMs) / (maxX - minX), { top: margin.top, height: plotHeight }));
   for (const tick of yTicks) {
     chart.append(svgNode("line", { class: "compare-grid", x1: margin.left, x2: width - margin.right, y1: yFor(tick), y2: yFor(tick) }));
     const label = svgNode("text", { class: "compare-tick", x: margin.left - 8, y: yFor(tick) + 4, "text-anchor": "end" });
@@ -861,6 +865,11 @@ function renderTrendHover() {
   const lines = point.entries
     ? [groupTitle(point.from), t("trendSessions", { count: point.entries.length })]
     : [shortDateTime(point.entry.startMs), point.entry.name];
+  // Days of illness or injury in the point's day or period, by reason: what may lie behind a fall.
+  const [from, end] = point.entries ? periodRange(view.trendGroup, point.from) : [dayKey(point.x, zone), addDays(dayKey(point.x, zone), 1)];
+  const health = {};
+  for (const [day, excuse] of Object.entries(excuses())) if (day >= from && day < end && healthReasons.has(excuse.reason)) health[excuse.reason] = (health[excuse.reason] ?? 0) + 1;
+  lines.push(...Object.entries(health).map(([reason, days]) => (point.entries ? t(`trendHealthDays_${days === 1 ? "one" : days <= 4 ? "few" : "many"}`, { reason: t(`excuse_${reason}`), days }) : t(`excuse_${reason}`))));
   tooltip.replaceChildren(
     Object.assign(document.createElement("strong"), { textContent: trendText(point.y, view.trendMetric, view.sport) }),
     ...lines.map((text) => Object.assign(document.createElement("span"), { textContent: text })),
