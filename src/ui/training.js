@@ -101,10 +101,12 @@ function adherenceCard(sport, workouts, log) {
   });
   const routine = new Map(routineResult.weeks.map((week) => [week.monday, week]));
   const warmups = Object.keys(warmupLog()).filter((day) => warmupLog()[day] && day <= now).sort();
+  // The technique drills on the rower, offered before each ride like the warm-up and logged with the Exercises sets.
+  const drills = Object.entries(routineLog()).filter(([day, sets]) => day <= now && (sets ?? []).some((set) => set.style === "drills")).map(([day]) => day).sort();
   const of = (done, total) => t("trainingOf", { done, total });
   const table = node("table", { class: "laps-table training-weeks training-adherence-weeks card-table" });
   const headRow = node("tr");
-  headRow.append(...["trainingWeek", "trainingRides", "trainingLong", "trainingIntervals", "exercisesWarmup", "exercisesStretch", "exercisesStrength", "trainingScore"].map((key) => node("th", {}, t(key))));
+  headRow.append(...["trainingWeek", "trainingRides", "trainingLong", "trainingIntervals", "exercisesWarmup", "trainingDrills", "exercisesStretch", "exercisesStrength", "trainingScore"].map((key) => node("th", {}, t(key))));
   table.append(node("thead"), node("tbody"));
   table.tHead.append(headRow);
   for (const week of [...weeks].reverse()) {
@@ -129,14 +131,17 @@ function adherenceCard(sport, workouts, log) {
     };
     const sunday = addDays(week.monday, 6);
     const rideDays = new Set(workouts.filter((workout) => workout.day >= week.monday && workout.day <= sunday && workout.day <= now).map((workout) => workout.day));
-    const warmed = warmups.filter((day) => day >= week.monday && day <= sunday).length;
+    // A day's warm-up or drills against the week's ride days, from the week each was first done.
+    const before = (days) => days.filter((day) => day >= week.monday && day <= sunday).length;
+    const ridesOf = (days) => (days.length && sunday >= days[0] && rideDays.size ? of(before(days), rideDays.size) : "—");
     const kept = routine.get(week.monday);
     row.append(
       node("td", {}, `${weekNumber(week.monday)} · ${dayFormat(week.monday, { day: "numeric", month: "numeric" })}`),
       cell(rides),
       cell(pair(week.long, "Long")),
       cell(pair(week.intervals, "Intervals")),
-      node("td", {}, warmups.length && sunday >= warmups[0] && rideDays.size ? of(warmed, rideDays.size) : "—"),
+      node("td", {}, ridesOf(warmups)),
+      node("td", {}, ridesOf(drills)),
       node("td", {}, kept?.stretchTracked && kept.stretchable ? of(kept.stretched, kept.stretchable) : "—"),
       node("td", {}, kept?.strengthTracked ? of(kept.strength, routineResult.strengthGoal) : "—"),
     );
