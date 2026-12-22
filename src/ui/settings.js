@@ -1081,6 +1081,8 @@ function trainingBlock(sport) {
   row(
     choice(t("settingsPlanFtpTest"), t("settingsPlanFtpTestNote"), choiceRow(`plan-ftp-test-${sport}`, t("settingsPlanFtpTest"), [6, 8, 10].map((value) => ({ value, label: t("settingsPlanWeeks", { weeks: value }) })), prefs.ftpTestWeeks, (value) => writePlan({ ftpTestWeeks: value }), t("settingsPlanOff"))),
     field(minutes("restAfterLongMinutes", "settingsPlanRestAfterLong", planPrefLimits.restAfterLongMinutes, String(restAfterLongDefault)), t("settingsPlanRestAfterLongNote")),
+    // The drive workouts (Síla záběru) a week, rowing only: auto is one once the Kinomap list has one.
+    ...(sport === "rowing" ? [choice(t("settingsPlanDrive"), t("settingsPlanDriveNote"), choiceRow(`plan-drive-${sport}`, t("settingsPlanDrive"), [0, 1], prefs.drivePerWeek, (value) => writePlan({ drivePerWeek: value })))] : []),
   );
   block.append(node("h5", { class: "settings-subhead" }, t("settingsSectionLighter")));
   row(
