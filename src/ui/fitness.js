@@ -1133,8 +1133,9 @@ function healthTexts(days) {
 // The same as marks beside the week: the icon with the count, named in the tooltip.
 const healthMarks = (days) => healthTexts(days).map(({ icon, count, text }) => tipOn(node("span", { class: "fitness-week-health", role: "img", "aria-label": text }, `${icon} ${count}`), text));
 
-// The days of illness and injury from to, up to today, as bands behind a chart, each with its icon where it fits.
-// xFor: a day's middle; dayWidth: a day's width. The diary's chart draws them too.
+// The days of illness and injury from to, up to today, as bands behind a chart, each named small at its top left
+// where the word fits, as the form's bands are. xFor: a day's middle; dayWidth: a day's width. The diary's chart
+// draws them too.
 export function healthBands(from, to, xFor, dayWidth, { top, height }) {
   const today = todayKey(zone);
   return healthSpells(excuses(), from, to < today ? to : today).flatMap((spell) => {
@@ -1142,7 +1143,7 @@ export function healthBands(from, to, xFor, dayWidth, { top, height }) {
     const width = xFor(spell.to) + dayWidth / 2 - left;
     return [
       node("rect", { x: left, y: top, width, height, class: "fitness-band-health" }),
-      ...(width >= 16 ? [node("text", { x: left + width / 2, y: top + 14, class: "fitness-band-icon" }, excuseIcons[spell.reason])] : []),
+      ...(width >= 56 ? [node("text", { x: left + 6, y: top + 13, class: "fitness-band-label fitness-band-health-label" }, t(`excuse_${spell.reason}`))] : []),
     ];
   });
 }
