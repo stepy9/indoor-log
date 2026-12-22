@@ -924,7 +924,11 @@ function renderCalendar(range, entries) {
   const settings = settingsFor(view.entries);
   const excused = excuses();
   const head = days.slice(0, 7).map((day) => Object.assign(document.createElement("div"), { className: "diary-weekday", textContent: dayFormat(day, { weekday: "short" }) }));
-  const cells = days.map((day) => {
+  // Days in a row with the same reason (illness, injury…) make one bar across the week's row, named once where it
+  // starts (and again where a new row picks it up), ridden days as well as empty ones.
+  const inside = (day) => day >= range[0] && day < range[1];
+  const same = (a, b) => inside(a) && inside(b) && excused[a] && excused[b] && excused[a].reason === excused[b].reason && excuseText(excused[a]) === excuseText(excused[b]);
+  const cells = days.map((day, index) => {
     const cell = Object.assign(document.createElement("div"), { className: "diary-day" });
     // Days of the months around only keep the weekdays in line, so they stay empty.
     if (day < range[0] || day >= range[1]) {
@@ -936,6 +940,19 @@ function renderCalendar(range, entries) {
     // A phone lists a week's days one under another, each named by its weekday and date.
     cell.append(Object.assign(document.createElement("span"), { className: "diary-day-label", textContent: dayFormat(day, { weekday: "short", day: "numeric", month: "numeric" }) }));
     const ridden = entries.filter((entry) => dayKey(entry.startMs, zone) === day).sort((a, b) => a.startMs - b.startMs);
+    // The day off or ridden easier, at the top of the day so the days of a run line up into one bar; unlike an
+    // activity a dashed outline without a stripe, the reason by its icon and its words.
+    if (excused[day]) {
+      const starts = index % 7 === 0 || !same(days[index - 1], day);
+      const ends = index % 7 === 6 || !same(day, days[index + 1]);
+      const off = Object.assign(document.createElement("div"), { className: `diary-day-off${ridden.length ? " is-eased" : ""}${starts ? " is-run-start" : ""}${ends ? " is-run-end" : ""}` });
+      const reason = `${excuseIcons[excused[day].reason] ?? excuseIcons.other} ${excuseText(excused[day])}`;
+      calendarTip(off, ridden.length
+        ? { when: dayFormat(day, { weekday: "long", day: "numeric", month: "numeric" }), total: t("diaryDayEased", { reason: excuseText(excused[day]).toLowerCase() }), parts: [] }
+        : { when: dayFormat(day, { weekday: "long", day: "numeric", month: "numeric" }), total: t("diaryDayOff", { reason: excuseText(excused[day]) }), parts: [], hint: day >= today ? t("diaryOffChange") : "" });
+      off.append(Object.assign(document.createElement("span"), { className: "diary-day-off-name", textContent: reason }));
+      cell.append(off);
+    }
     cell.append(...ridden.map((entry) => activityButton(entry, settings)));
     // Strength work done that day, from the Training tab, and each set on the mat or of breathing: a card of its own.
     if (savedDefaults().strengthLog?.[day]) {
@@ -951,23 +968,8 @@ function renderCalendar(range, entries) {
       card.classList.toggle("is-off", !counted);
       cell.append(card);
     }
-    // A day off with its reason, as said in the Training tab, so the calendar tells why it is empty.
+    // A day off with its reason, as said in the Training tab, so the calendar tells why it is empty: the bar above.
     const excuse = !ridden.length ? excused[day] : null;
-    if (excuse) {
-      // Unlike an activity: a dashed outline without a stripe and one line, the reason by its icon and its words,
-      // so the kinds' colours stay the activities' own.
-      const off = Object.assign(document.createElement("div"), { className: "diary-day-off" });
-      calendarTip(off, { when: dayFormat(day, { weekday: "long", day: "numeric", month: "numeric" }), total: t("diaryDayOff", { reason: excuseText(excuse) }), parts: [], hint: day >= today ? t("diaryOffChange") : "" });
-      off.append(Object.assign(document.createElement("span"), { className: "diary-day-off-name", textContent: `${excuseIcons[excuse.reason] ?? excuseIcons.other} ${excuseText(excuse)}` }));
-      cell.append(off);
-    }
-    // A day ridden easier on purpose (illness, fatigue), as said in the Training tab: the same card under the rides.
-    if (ridden.length && excused[day]) {
-      const eased = Object.assign(document.createElement("div"), { className: "diary-day-off is-eased" });
-      calendarTip(eased, { when: dayFormat(day, { weekday: "long", day: "numeric", month: "numeric" }), total: t("diaryDayEased", { reason: excuseText(excused[day]).toLowerCase() }), parts: [] });
-      eased.append(Object.assign(document.createElement("span"), { className: "diary-day-off-name", textContent: `${excuseIcons[excused[day].reason] ?? excuseIcons.other} ${excuseText(excused[day])}` }));
-      cell.append(eased);
-    }
     // This week's days ahead: the planned workout, faint, a click to take the day off instead.
     if (!ridden.length && !excuse) {
       for (const item of (view.planned ?? []).filter((item) => item.day === day)) {

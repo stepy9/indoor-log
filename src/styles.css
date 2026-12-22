@@ -2425,3 +2425,17 @@ body.is-exercises-page .app-nav button[aria-pressed="true"]:not(.app-nav-exercis
 
 /* A chart (an svg) set hidden goes: the browser hides only HTML elements by the attribute, an svg kept its height. */
 svg[hidden] { display: none; }
+
+/* Days off in a row as one bar across the week: a day not ending the run reaches over the gap into the next day,
+   which drops its own left edge; the name shows where the run starts. The reach is the gap, the two paddings and
+   the two borders between one day's content and the next. A phone's week list keeps each day its own card. */
+.diary-calendar { --day-reach: 20px; }
+.diary-day-off { position: relative; z-index: 1; min-height: 1.6em; box-sizing: border-box; background: color-mix(in srgb, var(--muted) 10%, var(--surface)); }
+.diary-day-off:not(.is-run-end) { margin-right: calc(-1 * var(--day-reach)); border-right: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.diary-day-off:not(.is-run-start) { border-left: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.diary-day-off:not(.is-run-start) .diary-day-off-name { visibility: hidden; }
+@media (max-width: 640px) {
+  .diary-calendar { --day-reach: 10px; }
+  .diary-calendar.is-week .diary-day-off { margin-right: 0; border: 1px dashed var(--line-strong); border-radius: var(--radius-xs); }
+  .diary-calendar.is-week .diary-day-off .diary-day-off-name { visibility: visible; }
+}
