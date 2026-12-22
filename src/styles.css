@@ -823,6 +823,7 @@ h2 { margin: 0; font-size: var(--fs-lg); line-height: 1.3; font-weight: 700; let
 .fitness-table td.is-eased { color: var(--muted); }
 .fitness-week-health { margin-left: 8px; white-space: nowrap; }
 .trend-table .is-kind { text-align: left; }
+.trend-below, .trend-phone-tag { display: none; }
 th.is-load { text-align: left; padding-left: 52px; }
 .fitness-week-load { display: flex; align-items: center; gap: 8px; min-width: 140px; }
 .fitness-week-load span { min-width: 36px; text-align: right; }
@@ -1126,7 +1127,13 @@ input.is-invalid[aria-invalid="true"], input.is-invalid[aria-invalid="true"]:foc
   #trendNote, #diaryPrevious { min-width: 0; white-space: normal; }
   .trend-table { width: 100%; }
   .trend-table .is-extra, .trend-table .is-kind { display: none; }
-  .trend-table tr.is-link > td:first-child { background: linear-gradient(var(--kind, transparent), var(--kind, transparent)) left / 4px 100% no-repeat; }
+  .trend-table:has(.trend-below) .is-name { display: none; }
+  .trend-table .trend-below { display: flex; align-items: center; gap: 6px; margin-top: 4px; color: var(--ink); min-width: 0; }
+  .trend-table .trend-below > span:last-child { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; }
+  .trend-table .trend-phone-tag { display: inline-block; margin-left: 6px; vertical-align: middle; }
+  .trend-table th { white-space: normal; }
+  .trend-table td:not(.is-when) { white-space: nowrap; }
+  .trend-table:has(.trend-below) .is-when { width: 100%; max-width: 0; }
   .trend-table tr > .is-name { max-width: 0; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 
