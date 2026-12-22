@@ -1245,7 +1245,8 @@ function renderRegularity(entries) {
     tile(t("regWorkouts"), String(totals.workouts), t("regPerWeek", { count: displayNumber(totals.workouts / weeks.length, 1) })),
     tile(t("regStretched"), t("regOf", { done: totals.stretched, total: totals.stretchable }), [share(totals.stretched, totals.stretchable), ...(weeks[0].stretchTracked ? [] : [t("regSince", { day: dayText(weeks.find((week) => week.stretchTracked)?.monday ?? todayKey(zone), { day: "numeric", month: "numeric" }) })])].filter(Boolean).join(" · ")),
     tile(t("regStrength"), t("regOf", { done: totals.strength, total: totals.strengthGoal }), [t("regStrengthGoal", { goal: strengthGoal }), ...(weeks[0].strengthTracked ? [] : [t("regSince", { day: dayText(weeks.find((week) => week.strengthTracked)?.monday ?? todayKey(zone), { day: "numeric", month: "numeric" }) })])].join(" · ")),
-    tile(t("regStreak"), plural(result.streak), t("regKept", { kept: totals.kept, weeks: weeks.length })),
+    // What ended the run, so a short one says what to make up: the week and the parts it lacked.
+    tile(t("regStreak"), plural(result.streak), [t("regKept", { kept: totals.kept, weeks: weeks.length }), ...(result.broken ? [t("regBroken", { week: weekNumber(result.broken.monday), what: result.broken.missing.map((item) => t(`regMissing_${item.part}`, item)).join(", ") })] : [])].join(" · ")),
     // The sets from Exercises: how many and how long, and the styles most done.
     tile(t("regMat"), t("regMatCount", { count: totals.mat, minutes: totals.matMinutes }), totals.mat ? Object.entries(totals.matStyles).slice(0, 3).map(([style, count]) => `${t(`routineStyle_${style}`)} ${count}×`).join(" · ") : t("regMatNone")),
   );

@@ -18,6 +18,8 @@ import { healthDays, healthWeekDays } from "./training.js";
 // same and matStyles: { style: sets } most first.
 // excuses: { day: { reason } }; each week gets health, its days lost to illness and injury, and eased when they are most
 // of it and it was not kept: the streak then passes over it, neither broken nor longer.
+// Each week gets missing, what it lacked to be kept: [{ part: "workouts" | "stretched" | "strength", done, total }].
+// broken is the week gone by that ended the run (the newest one neither kept nor eased), null while all eight hold.
 export function regularity({ workouts, strengthDays, today, count = 8, strengthGoal = 2, mat = [], excuses = {} }) {
   const thisMonday = mondayOf(today);
   const past = workouts.filter((workout) => workout.day <= today);
@@ -48,13 +50,20 @@ export function regularity({ workouts, strengthDays, today, count = 8, strengthG
     week.running = week.monday === thisMonday;
     week.stretchTracked = addDays(week.monday, 6) >= stretchSince;
     week.strengthTracked = addDays(week.monday, 6) >= strengthSince;
-    week.kept = week.workouts > 0 && (!week.stretchTracked || week.stretched * 2 >= week.stretchable) && (!week.strengthTracked || week.strength >= strengthGoal);
+    week.missing = [
+      ...(week.workouts > 0 ? [] : [{ part: "workouts", done: 0, total: 1 }]),
+      ...(!week.stretchTracked || week.stretched * 2 >= week.stretchable ? [] : [{ part: "stretched", done: week.stretched, total: week.stretchable }]),
+      ...(!week.strengthTracked || week.strength >= strengthGoal ? [] : [{ part: "strength", done: week.strength, total: strengthGoal }]),
+    ];
+    week.kept = !week.missing.length;
     week.health = healthDays(excuses, week.monday, today);
     week.eased = !week.kept && week.health.total >= healthWeekDays;
   }
   // The run back from the last week gone by, the running week added once it is kept.
   let streak = weeks.at(-1).kept ? 1 : 0;
-  for (let index = weeks.length - 2; index >= 0 && (weeks[index].kept || weeks[index].eased); index -= 1) streak += weeks[index].kept ? 1 : 0;
+  let index = weeks.length - 2;
+  for (; index >= 0 && (weeks[index].kept || weeks[index].eased); index -= 1) streak += weeks[index].kept ? 1 : 0;
+  const broken = index >= 0 ? weeks[index] : null;
   const sum = (key) => weeks.reduce((total, week) => total + week[key], 0);
-  return { weeks, streak, strengthGoal, totals: { workouts: sum("workouts"), stretchable: sum("stretchable"), strengthGoal: strengthGoal * weeks.filter((week) => week.strengthTracked).length, stretched: sum("stretched"), strength: sum("strength"), kept: weeks.filter((week) => week.kept).length, mat: sum("mat"), matMinutes: sum("matMinutes"), matStyles: Object.fromEntries(Object.entries(matStyles).sort((a, b) => b[1] - a[1])) } };
+  return { weeks, streak, broken, strengthGoal, totals: { workouts: sum("workouts"), stretchable: sum("stretchable"), strengthGoal: strengthGoal * weeks.filter((week) => week.strengthTracked).length, stretched: sum("stretched"), strength: sum("strength"), kept: weeks.filter((week) => week.kept).length, mat: sum("mat"), matMinutes: sum("matMinutes"), matStyles: Object.fromEntries(Object.entries(matStyles).sort((a, b) => b[1] - a[1])) } };
 }

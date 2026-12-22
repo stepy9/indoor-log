@@ -46,6 +46,28 @@ test("regularity's streak runs back from the last week, the running week counted
   assert.equal(regularity({ workouts, strengthDays: [...strengthDays.slice(0, -1), "2026-11-16"], today }).streak, 3);
 });
 
+test("regularity names the week that ended the run and what it lacked", () => {
+  const workouts = [];
+  const strengthDays = [];
+  for (const monday of ["2026-10-26", "2026-11-02", "2026-11-09"]) {
+    workouts.push({ day: monday, stretched: true });
+    strengthDays.push(monday, monday.replace(/\d\d$/, (day) => String(Number(day) + 2).padStart(2, "0")));
+  }
+  // The week of 9 November: one strength session, and two workouts of which one was stretched (half is enough).
+  strengthDays.pop();
+  workouts.push({ day: "2026-11-10", stretched: false });
+  const result = regularity({ workouts, strengthDays, today });
+  assert.equal(result.streak, 0);
+  assert.equal(result.broken.monday, "2026-11-09");
+  assert.deepEqual(result.broken.missing, [{ part: "strength", done: 1, total: 2 }]);
+  // Nothing stretched and no workouts at all are named too.
+  const bare = regularity({ workouts: [{ day: "2026-11-03", stretched: true }, { day: "2026-11-11", stretched: false }, { day: "2026-11-12", stretched: false }], strengthDays: [], today: "2026-11-17" });
+  assert.deepEqual(bare.broken.missing, [{ part: "stretched", done: 0, total: 2 }]);
+  const empty = regularity({ workouts: [{ day: "2026-11-03", stretched: false }], strengthDays: [], today: "2026-11-17" });
+  assert.equal(empty.broken.monday, "2026-11-09");
+  assert.deepEqual(empty.broken.missing, [{ part: "workouts", done: 0, total: 1 }]);
+});
+
 test("regularity leaves out days after today", () => {
   const result = regularity({ workouts: [{ day: "2026-11-21", stretched: true }], strengthDays: ["2026-11-22"], today });
   assert.equal(result.totals.workouts, 0);
