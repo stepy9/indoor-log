@@ -137,8 +137,8 @@ test("a week's score weighs the plan kept and the workouts' average", () => {
   assert.equal(weekScore({ planned: 7, ridden: 7, long: [2, 2], intervals: [1, 1], score: 90 }), 97);
   // Two days missed, one longer workout of two: lower.
   assert.equal(weekScore({ planned: 7, ridden: 5, long: [1, 2], intervals: [1, 1], score: 90 }), 78);
-  // Without a plan kept: the workouts' average alone.
-  assert.equal(weekScore({ planned: 0, ridden: 0, long: [0, 0], intervals: [0, 0], score: 71 }), 71);
+  // Without planned days: no score, though its workouts have theirs.
+  assert.equal(weekScore({ planned: 0, ridden: 0, long: [0, 0], intervals: [0, 0], score: 71 }), null);
   assert.equal(weekScore({ planned: 0, ridden: 0, long: [0, 0], intervals: [0, 0], score: null }), null);
 });
 

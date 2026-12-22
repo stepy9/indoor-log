@@ -6,6 +6,7 @@ import { dayRich, drillsBlock, routineBlock, routineLog } from "./routine.js";
 import { sessionRich, strengthBlock, strengthLog, stretchBlock, warmupBlock, warmupLog } from "./recovery.js";
 import { bestAverage, workoutKind } from "../analysis.js";
 import { addDays, dayKey, weekNumber } from "../diary.js";
+import { regularity } from "../regularity.js";
 import { ftpOn, ftpSourceOn, loadHistory, recoveryNeed } from "../fitness.js";
 import { adherenceShare, dayStreak, fatigueByFeel, ftpFromTest, periodSummary, kinomapActivityLink, kinomapLink, kinomapVideoIdFrom, kinomapVideoLink, workoutFromName, routeSuggestions, workoutSuggestions, weekRecap, weekScore, lastMondays, longestMinutesByWeek, weekAdherence, zoneTwoTrend, healthReasons } from "../training.js";
 import { drawPlanCard, kindWeeks, longestWeeks, plannedGuide, plannedName, plannedShort, plannedSteps, plannedText, scoreBadge, weekDistance } from "./diary.js";
@@ -90,20 +91,42 @@ function adherenceCard(sport, workouts, log) {
     card.append(node("p", { class: "field-note" }, t("trainingNoLog")));
     return card;
   }
-  const table = node("table", { class: "laps-table training-weeks card-table" });
+  // The routine around the rides, as Analysis judges it: the warm-ups and stretching against the rides, the strength
+  // against its aim; each from the first time it was done, the weeks before showing none.
+  const routineResult = regularity({
+    workouts: workouts.map((workout) => ({ day: workout.day, stretched: workout.stretched })),
+    strengthDays: Object.keys(strengthLog()).filter((day) => strengthLog()[day]),
+    today: now,
+    excuses: excused,
+  });
+  const routine = new Map(routineResult.weeks.map((week) => [week.monday, week]));
+  const warmups = Object.keys(warmupLog()).filter((day) => warmupLog()[day] && day <= now).sort();
+  const of = (done, total) => t("trainingOf", { done, total });
+  const table = node("table", { class: "laps-table training-weeks training-adherence-weeks card-table" });
   const headRow = node("tr");
-  headRow.append(...["trainingWeek", "trainingDays", "trainingLong", "trainingIntervals", "trainingScore"].map((key) => node("th", {}, t(key))));
+  headRow.append(...["trainingWeek", "trainingRides", "trainingLong", "trainingIntervals", "exercisesWarmup", "exercisesStretch", "exercisesStrength", "trainingScore"].map((key) => node("th", {}, t(key))));
   table.append(node("thead"), node("tbody"));
   table.tHead.append(headRow);
   for (const week of [...weeks].reverse()) {
     if (!week.planned && !week.extra) continue;
     const row = node("tr");
-    const pair = ([done, planned]) => (planned || done ? `${done}/${planned}` : "—");
+    // Done of planned with any more as extra, or what was done without a plan for it.
+    const pair = ([done, planned]) => (planned ? [of(Math.min(done, planned), planned), ...(done > planned ? [t("trainingExtra", { count: done - planned })] : [])].join(" · ") : done ? t("trainingExtraOnly", { count: done }) : "—");
+    const rides = week.planned
+      ? [of(week.ridden, week.planned), ...(week.extra ? [t("trainingExtra", { count: week.extra })] : []), ...(week.excused ? [t("weeksExcused", { days: week.excused })] : [])].join(" · ")
+      : t("trainingNoPlan", { count: week.extra });
+    const sunday = addDays(week.monday, 6);
+    const rideDays = new Set(workouts.filter((workout) => workout.day >= week.monday && workout.day <= sunday && workout.day <= now).map((workout) => workout.day));
+    const warmed = warmups.filter((day) => day >= week.monday && day <= sunday).length;
+    const kept = routine.get(week.monday);
     row.append(
       node("td", {}, `${weekNumber(week.monday)} · ${dayFormat(week.monday, { day: "numeric", month: "numeric" })}`),
-      node("td", {}, `${week.ridden}/${week.planned}${week.extra ? ` +${week.extra}` : ""}${week.excused ? ` (${t("weeksExcused", { days: week.excused })})` : ""}`),
+      node("td", {}, rides),
       node("td", {}, pair(week.long)),
       node("td", {}, pair(week.intervals)),
+      node("td", {}, warmups.length && sunday >= warmups[0] && rideDays.size ? of(warmed, rideDays.size) : "—"),
+      node("td", {}, kept?.stretchTracked && kept.stretchable ? of(kept.stretched, kept.stretchable) : "—"),
+      node("td", {}, kept?.strengthTracked ? of(kept.strength, routineResult.strengthGoal) : "—"),
     );
     const scoreCell = node("td");
     const overall = weekScore(week);
@@ -641,7 +664,7 @@ function render() {
   const plan = result?.plan ?? null;
   const log = planLog(sport);
   const scored = view.entries.filter((entry) => entry.sport === sport).map((entry) => ({ entry, day: dayKey(entry.startMs, zone), result: scoreFor(entry, plan, settings) }));
-  const workouts = scored.map(({ entry, day, result: item }) => ({ day, minutes: (entry.summary?.timerSeconds ?? 0) / 60, kind: workoutKind(entry), ftpTest: item?.as === "ftpTest", score: item?.score ?? null }));
+  const workouts = scored.map(({ entry, day, result: item }) => ({ day, minutes: (entry.summary?.timerSeconds ?? 0) / 60, kind: workoutKind(entry), ftpTest: item?.as === "ftpTest", score: item?.score ?? null, stretched: Boolean(entry.stretched) }));
   const cards = [];
   const fatigue = fatigueByFeel(view.entries.filter((entry) => entry.sport === sport).map((entry) => ({ day: dayKey(entry.startMs, zone), rpe: entry.summary?.workoutRpe ?? null, feel: entry.summary?.workoutFeel ?? null, avgHeartRate: entry.summary?.avgHeartRate ?? null })), todayKey(zone));
   const ftpCard = ftpTestCard(sport, view.entries.filter((entry) => entry.sport === sport), settings, openActivity);

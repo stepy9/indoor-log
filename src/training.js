@@ -372,8 +372,10 @@ export function fatigueByFeel(workouts, today) {
 
 // A week's overall score, 0–100: keeping to the plan (the planned days ridden 40, the longer workouts 15, the
 // intervals 10) and riding well (the workouts' average score 35); the parts without a plan or a score left out and
-// the rest weighed up. week: weekAdherence's. Null with nothing to go by.
+// the rest weighed up. week: weekAdherence's. Null with nothing to go by, and for a week without planned days: its
+// workouts' scores alone would read as a plan kept.
 export function weekScore(week) {
+  if (!week.planned) return null;
   const parts = [
     [40, week.planned ? week.ridden / week.planned : null],
     [15, week.long?.[1] ? Math.min(1, week.long[0] / week.long[1]) : null],
