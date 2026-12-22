@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bandText, strokeDistances } from "../src/technique.js";
+import { bandText, powerPerStroke, strokeDistances } from "../src/technique.js";
 
 // A row second by second: each part [seconds, speed m/s, stroke rate].
 function row(parts) {
@@ -43,4 +43,10 @@ test("strokeDistances gives every band with 25 strokes, the fast ones too", () =
 test("strokeDistances leaves out stops and workouts without records", () => {
   assert.deepEqual(strokeDistances(row([[600, 4, 21], [300, 0, 21]])), []);
   assert.deepEqual(strokeDistances({ records: {} }), []);
+});
+
+test("power per stroke is the power over the stroke rate, null without both", () => {
+  assert.equal(powerPerStroke(105, 20), 5.25);
+  assert.equal(powerPerStroke(null, 20), null);
+  assert.equal(powerPerStroke(90, 0), null);
 });

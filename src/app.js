@@ -15,6 +15,7 @@ import { lastTrainerId, levelFromPercent, rememberTrainer, trainerFor, trainers 
 import { kinomapPlanFor, perKgText, setupSettings } from "./ui/settings.js";
 import { setupCloud } from "./ui/cloud.js";
 import { detectedKind } from "./analysis.js";
+import { powerPerStroke } from "./technique.js";
 import { entryFromWorkout, workoutFromEntry } from "./library.js";
 import { leaveConverter, openConverter, openInCompare, rerenderCompare, setupCompare } from "./ui/compare.js";
 import { openActivity, setupActivity } from "./ui/activity.js";
@@ -652,6 +653,7 @@ function renderLaps(laps, sport) {
     ...(sport === "rowing" ? [
       [t("lapStrokes"), (lap) => value(lap.cycles)],
       [t("lapStrokeDistance"), (lap) => value(lap.avgStrokeDistance, "", 1)],
+      [t("lapPowerPerStroke"), (lap) => value(powerPerStroke(lap.avgPower, lap.avgCadence), "", 1)],
     ] : []),
   ];
   const head = document.createElement("tr");
@@ -687,7 +689,7 @@ function renderSummary(summary, startMs, endMs, sport) {
   byId("summaryHeartRate").textContent = summary.avgHeartRate == null
     ? "—" : `${displayNumber(summary.avgHeartRate)} / ${displayNumber(summary.maxHeartRate)} bpm`;
   byId("summaryPower").textContent = summary.avgPower == null
-    ? "—" : `${displayNumber(summary.avgPower)} / ${displayNumber(summary.maxPower)} W${perKgText(summary.avgPower, startMs) ? ` · ${perKgText(summary.avgPower, startMs)}` : ""}`;
+    ? "—" : `${displayNumber(summary.avgPower)} / ${displayNumber(summary.maxPower)} W${perKgText(summary.avgPower, startMs) ? ` · ${perKgText(summary.avgPower, startMs)}` : ""}${sport === "rowing" && powerPerStroke(summary.avgPower, summary.avgCadence) != null ? ` · ${displayNumber(powerPerStroke(summary.avgPower, summary.avgCadence), 1)} ${t("lapPowerPerStroke")}` : ""}`;
   byId("summaryCadenceLabel").textContent = t("cadence");
   byId("summaryCadence").textContent = summary.avgCadence == null
     ? "—" : `${displayNumber(summary.avgCadence)} / ${displayNumber(summary.maxCadence)} ${cadenceUnit(sport)}`;

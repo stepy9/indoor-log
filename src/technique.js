@@ -31,3 +31,7 @@ export function strokeDistances(entry) {
   return sums.flatMap(({ meters, strokes, time }, at) => (strokes >= techniqueMinimumStrokes
     ? [{ band: strokeBands[at], metersPerStroke: meters / strokes, seconds: time, strokes }] : []));
 }
+
+// How hard each stroke pushes: the average power over the stroke rate, W per stroke a minute. At one stroke rate
+// more of it is a stronger drive, mostly from the legs. Null without both.
+export const powerPerStroke = (power, rate) => (power > 0 && rate > 0 ? power / rate : null);
