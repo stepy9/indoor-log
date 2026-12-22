@@ -12,13 +12,14 @@ export const techniqueMinimumStrokes = 25;
 export const bandText = ([from, to]) => (Number.isFinite(to) ? `${from}–${to}` : `${from}+`);
 
 // The metres per stroke of one workout in every band it rowed at least the fewest strokes in: the distance rowed in
-// the band over the strokes taken in it. [{ band, metersPerStroke, seconds, strokes }], in the order of the bands.
+// the band over the strokes taken in it, and the power per stroke where power was recorded, else null.
+// [{ band, metersPerStroke, wattsPerStroke, seconds, strokes }], in the order of the bands.
 export function strokeDistances(entry) {
-  const { seconds = [], speed = [], cadence = [] } = entry.records ?? {};
+  const { seconds = [], speed = [], cadence = [], power = [] } = entry.records ?? {};
   if (!seconds.length) return [];
   const start = seconds[0] + techniqueSkipSeconds;
   const dts = steps(seconds);
-  const sums = strokeBands.map(() => ({ meters: 0, strokes: 0, time: 0 }));
+  const sums = strokeBands.map(() => ({ meters: 0, strokes: 0, time: 0, power: 0, powerRate: 0 }));
   for (let index = 0; index < seconds.length; index += 1) {
     const rate = cadence[index];
     if (seconds[index] < start || !(speed[index] > 0) || !(rate > 0)) continue;
@@ -27,9 +28,13 @@ export function strokeDistances(entry) {
     sums[at].meters += speed[index] * dts[index];
     sums[at].strokes += (rate / 60) * dts[index];
     sums[at].time += dts[index];
+    if (power[index] > 0) {
+      sums[at].power += power[index] * dts[index];
+      sums[at].powerRate += rate * dts[index];
+    }
   }
-  return sums.flatMap(({ meters, strokes, time }, at) => (strokes >= techniqueMinimumStrokes
-    ? [{ band: strokeBands[at], metersPerStroke: meters / strokes, seconds: time, strokes }] : []));
+  return sums.flatMap(({ meters, strokes, time, power: work, powerRate }, at) => (strokes >= techniqueMinimumStrokes
+    ? [{ band: strokeBands[at], metersPerStroke: meters / strokes, wattsPerStroke: powerRate ? work / powerRate : null, seconds: time, strokes }] : []));
 }
 
 // How hard each stroke pushes: the average power over the stroke rate, W per stroke a minute. At one stroke rate

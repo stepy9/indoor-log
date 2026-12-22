@@ -42,6 +42,7 @@ const view = {
   efficiencyBy: remembered().efficiencyBy === "heart" ? "heart" : "beat",
   efficiencyHeart: Number.isFinite(remembered().efficiencyHeart) ? remembered().efficiencyHeart : null,
   // The rowing technique's bands of stroke rates switched off in the legend, by their first rate.
+  techniqueMetric: remembered().techniqueMetric === "power" ? "power" : "distance",
   hiddenStrokeBands: Array.isArray(remembered().hiddenStrokeBands) ? remembered().hiddenStrokeBands : [],
   layout: null,
 };
@@ -1368,14 +1369,20 @@ function trendChart(chart, points, label, seriesOf = null) {
   return seriesOf ? trends : trends.get(0) ?? null;
 }
 
-// The rowing technique over the range: the metres per stroke of each row in every band of stroke rates it rowed
+// The rowing technique over the range: the metres per stroke, or the power per stroke as switched, of each row in every band of stroke rates it rowed
 // enough strokes in, a colour and a trend line a band; the legend switches bands off. Only where rowing shows.
 function renderTechnique(entries) {
   const rows = entries.filter((entry) => entry.sport === "rowing");
   const card = byId("fitnessTechnique");
   card.hidden = !rows.length;
   if (!rows.length) return;
-  const all = rows.flatMap((entry) => strokeDistances(entry).map((result) => ({ entry, ms: entry.startMs, result, value: result.metersPerStroke })))
+  const atPower = view.techniqueMetric === "power";
+  for (const button of document.querySelectorAll("[data-technique-metric]")) button.setAttribute("aria-pressed", String(button.dataset.techniqueMetric === view.techniqueMetric));
+  byId("fitnessTechniqueNote").hidden = atPower;
+  byId("fitnessTechniquePowerNote").hidden = !atPower;
+  const unit = atPower ? t("lapPowerPerStroke") : "m";
+  const all = rows.flatMap((entry) => strokeDistances(entry).map((result) => ({ entry, ms: entry.startMs, result, value: atPower ? result.wattsPerStroke : result.metersPerStroke })))
+    .filter((point) => point.value != null)
     .sort((a, b) => a.ms - b.ms);
   const series = (point) => strokeBands.indexOf(point.result.band);
   const present = strokeBands.filter((band) => all.some((point) => point.result.band === band));
@@ -1404,12 +1411,12 @@ function renderTechnique(entries) {
   const summary = byId("fitnessTechniqueSummary");
   summary.replaceChildren();
   if (!points.length) return;
-  const trends = trendChart(chart, points, (point) => `${dayText(dayKey(point.ms, zone))} · ${point.entry.name ?? ""}: ${displayNumber(point.value, 2)} m · ${bandText(point.result.band)} SPM · ${Math.round(point.result.strokes)} ${t("techniqueStrokes")}`, series);
+  const trends = trendChart(chart, points, (point) => `${dayText(dayKey(point.ms, zone))} · ${point.entry.name ?? ""}: ${displayNumber(point.value, atPower ? 1 : 2)} ${unit} · ${bandText(point.result.band)} SPM · ${Math.round(point.result.strokes)} ${t("techniqueStrokes")}`, series);
   summary.replaceChildren(...strokeBands.flatMap((band, index) => {
     const trend = trends.get(index);
     if (!trend) return [];
     const change = ((trend.to - trend.from) / trend.from) * 100;
-    return [node("span", { class: "technique-trend" }, t("techniqueTrend", { band: bandText(band), from: displayNumber(trend.from, 2), to: displayNumber(trend.to, 2), change: `${change >= 0 ? "+" : ""}${displayNumber(change, 1)}` }))];
+    return [node("span", { class: "technique-trend" }, t("techniqueTrend", { band: bandText(band), from: displayNumber(trend.from, atPower ? 1 : 2), to: displayNumber(trend.to, atPower ? 1 : 2), unit, change: `${change >= 0 ? "+" : ""}${displayNumber(change, 1)}` }))];
   }));
 }
 
@@ -1593,6 +1600,13 @@ export function setupFitness({ onOpen }) {
   for (const button of document.querySelectorAll("[data-records-by]")) {
     button.addEventListener("click", () => {
       view.recordsBy = button.dataset.recordsBy;
+      render();
+    });
+  }
+  for (const button of document.querySelectorAll("[data-technique-metric]")) {
+    button.addEventListener("click", () => {
+      view.techniqueMetric = button.dataset.techniqueMetric;
+      save({ techniqueMetric: view.techniqueMetric });
       render();
     });
   }

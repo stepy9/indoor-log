@@ -50,3 +50,10 @@ test("power per stroke is the power over the stroke rate, null without both", ()
   assert.equal(powerPerStroke(null, 20), null);
   assert.equal(powerPerStroke(90, 0), null);
 });
+
+test("strokeDistances gives the power per stroke in a band, null without power", () => {
+  const entry = row([[600, 4, 20], [300, 4, 20]]);
+  entry.records.power = entry.records.seconds.map(() => 100);
+  assert.equal(at(entry, 20).wattsPerStroke, 5);
+  assert.equal(at(row([[600, 4, 20], [300, 4, 20]]), 20).wattsPerStroke, null);
+});

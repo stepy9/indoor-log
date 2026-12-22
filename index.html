@@ -570,12 +570,17 @@
           <section class="card" id="fitnessTechnique" hidden>
             <div class="panel-title-row">
               <span class="field-label" data-i18n="techniqueTitle">Technika veslování</span>
+              <div class="segmented" id="fitnessTechniqueMetric" role="group" aria-label="Metrika techniky" data-i18n-aria="techniqueMetric">
+                <button type="button" data-technique-metric="distance" aria-pressed="true" data-i18n="lapStrokeDistance">m/záběr</button>
+                <button type="button" data-technique-metric="power" aria-pressed="false" data-i18n="lapPowerPerStroke">W/záběr</button>
+              </div>
               <div class="chart-legend technique-legend" id="fitnessTechniqueBand" role="group" aria-label="Rozsah tempa" data-i18n-aria="techniqueBand"></div>
             </div>
             <svg class="diary-chart" id="fitnessTechniqueChart" role="img" aria-label="Technika veslování" data-i18n-aria="techniqueTitle"></svg>
             <p class="field-note technique-trends" id="fitnessTechniqueSummary"></p>
             <p class="field-note" id="fitnessTechniqueEmpty" hidden></p>
-            <p class="field-note info-note" data-i18n="techniqueNote"></p>
+            <p class="field-note info-note" id="fitnessTechniqueNote" data-i18n="techniqueNote"></p>
+            <p class="field-note info-note" id="fitnessTechniquePowerNote" data-i18n="techniquePowerNote" hidden></p>
           </section>
           <section class="card">
             <span class="field-label" data-i18n="fitnessDecouplingTitle">Aerobní decoupling</span>
