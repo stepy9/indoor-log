@@ -161,6 +161,14 @@ test("weightOn takes the record in force on the day, one without a date from the
   assert.equal(weightOn({ weightHistory: [] }, Date.now()), null);
 });
 
+test("weightOn with orFirst gives a day before every record the first one", () => {
+  const settings = { timeZone: "UTC", weightHistory: [{ from: "2026-10-13", kg: 80 }, { from: "2026-11-20", kg: 80.8 }] };
+  assert.equal(weightOn(settings, Date.parse("2026-05-09T08:00:00Z")), null);
+  assert.equal(weightOn(settings, Date.parse("2026-05-09T08:00:00Z"), { orFirst: true }), 80);
+  assert.equal(weightOn(settings, Date.parse("2026-11-21T08:00:00Z"), { orFirst: true }), 80.8);
+  assert.equal(weightOn({ weightHistory: [] }, Date.now(), { orFirst: true }), null);
+});
+
 test("goalPlan finds the latest day to start resting for a fresh form on the goal day", () => {
   // Steady training at 60 a day for long: fitness and fatigue both near 60, form near 0.
   const history = Array.from({ length: 120 }, (_, index) => ({ day: `2026-${String(7 + Math.floor(index / 30)).padStart(2, "0")}-${String(1 + (index % 28)).padStart(2, "0")}`, load: 60, fitness: 60, fatigue: 60 }));

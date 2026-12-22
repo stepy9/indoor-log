@@ -114,11 +114,13 @@ export function ftpOn(settings, sport, atMs) {
 }
 
 // The body weight on the moment: the latest record of the history up to that day, one without a date holding
-// from the start; null without any. see weightRecords.
-export function weightOn(settings, atMs) {
+// from the start; null without any. see weightRecords. With orFirst a day before the first record takes that record,
+// for the W/kg of workouts older than any weight entered.
+export function weightOn(settings, atMs, { orFirst = false } = {}) {
   const day = dayKey(atMs, settings.timeZone ?? "UTC");
-  const records = weightRecords(settings).filter((record) => record.kg > 0 && (!record.from || record.from <= day));
-  if (!records.length) return null;
+  const all = weightRecords(settings).filter((record) => record.kg > 0);
+  const records = all.filter((record) => !record.from || record.from <= day);
+  if (!records.length) return orFirst && all.length ? all.reduce((first, record) => (record.from < first.from ? record : first)).kg : null;
   return records.reduce((latest, record) => ((record.from ?? "") >= (latest.from ?? "") ? record : latest)).kg;
 }
 

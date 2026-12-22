@@ -101,9 +101,9 @@ setCalorieProfile((ms) => {
   return { sex: saved.sex ?? null, age: saved.birthYear ? year - saved.birthYear : null, weight: weightOnDay(ms) };
 });
 
-// Power per kilogram as text by the weight on the day, empty without a weight.
+// Power per kilogram as text by the weight on the day (the first one entered for older days), empty without a weight.
 export function perKgText(watts, ms) {
-  const kg = weightOnDay(ms);
+  const kg = weightOn({ history: savedHistory(), timeZone: zone }, ms, { orFirst: true });
   return kg && Number.isFinite(watts) ? `${displayNumber(watts / kg, 2)} W/kg` : "";
 }
 
