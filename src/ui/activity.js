@@ -14,6 +14,7 @@ import { deleteEntry, listEntries, saveEntries } from "../library.js";
 import { sameWorkoutHistory } from "../same-workout.js";
 import { activityLoad, aerobicEffect, benefitGroup, decoupling, formState, forSport, loadHistory, primaryBenefit, workKilojoules } from "../fitness.js";
 import { hrvDays, hrvOn } from "../hrv.js";
+import { powerPerStroke } from "../technique.js";
 import { shortSleepHours, sleepDebtOn } from "../sleep.js";
 import { bodyHistory } from "./settings.js";
 import { addDays, dayKey, dayMs, mondayOf } from "../dates.js";
@@ -79,7 +80,8 @@ function tiles(entry, settings) {
     [t("activityHeart"), pair(summary.avgHeartRate, summary.maxHeartRate, "bpm"),
       max > 0 ? pair(...[summary.avgHeartRate, summary.maxHeartRate].map((value) => (Number.isFinite(value) ? (value / max) * 100 : null)), "% max") : null],
     [t("compareAvgCadence"), valueText(summary.avgCadence, cadenceUnit(sport))],
-    [t("activityStroke"), strokeLength(entry) ? `${displayNumber(strokeLength(entry), 2)} m` : null],
+    [t("activityStroke"), strokeLength(entry) ? `${displayNumber(strokeLength(entry), 2)} m` : null,
+      strokeLength(entry) && powerPerStroke(summary.avgPower, summary.avgCadence) != null ? `${displayNumber(powerPerStroke(summary.avgPower, summary.avgCadence), 1)} ${t("lapPowerPerStroke")}` : null],
     [t("compareCalories"), valueText(summary.calories, "kcal")],
     [t("compareWork"), valueText(workKilojoules(entry), "kJ")],
     [t("activityLoad"), loadText(entry, settings)],
@@ -459,6 +461,8 @@ function lapsTable(entry) {
     [metricLabel("cadence"), (lap) => valueText(lap.avgCadence, cadenceUnit(sport))],
     // The metres a stroke carried the boat in the lap: its distance over its strokes.
     [t("activityStroke"), (lap) => (sport === "rowing" && lap.avgCadence > 0 && lap.distance > 0 && lap.timerSeconds > 0 ? `${displayNumber(lap.distance / ((lap.avgCadence * lap.timerSeconds) / 60), 2)} m` : null)],
+    // How hard each stroke pushed in the lap: its power over its stroke rate.
+    [t("lapPowerPerStroke"), (lap) => (sport === "rowing" && powerPerStroke(lap.avgPower, lap.avgCadence) != null ? displayNumber(powerPerStroke(lap.avgPower, lap.avgCadence), 1) : null)],
     [t("resistance"), (lap) => (lap.resistance ?? entry.resistance ? String(lap.resistance ?? entry.resistance) : null)],
   ].filter(([, cell]) => laps.some((lap, index) => cell(lap, index)));
   const spread = lapSpread(laps, sport);
