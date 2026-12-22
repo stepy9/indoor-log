@@ -934,7 +934,10 @@ function renderTrendTable() {
     if (!grouped && change) row.cells[5].dataset.tip = t("trendChangeAverageRow", { count: same.length, kind: kindLabel(kind, sport) });
     if (!grouped) {
       const kindCell = Object.assign(document.createElement("td"), { className: "is-kind" });
-      kindCell.append(kindBadge(point.entry));
+      const badge = kindBadge(point.entry);
+      kindCell.append(badge);
+      // A phone leaves the column out and marks the row's edge in the kind's colour instead.
+      row.style.setProperty("--kind", badge.style.getPropertyValue("--kind"));
       row.cells[0].after(kindCell);
       row.className = "is-link";
       row.addEventListener("click", () => openActivity(point.entry));

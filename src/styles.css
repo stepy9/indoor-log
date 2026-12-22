@@ -1126,6 +1126,7 @@ input.is-invalid[aria-invalid="true"], input.is-invalid[aria-invalid="true"]:foc
   #trendNote, #diaryPrevious { min-width: 0; white-space: normal; }
   .trend-table { width: 100%; }
   .trend-table .is-extra, .trend-table .is-kind { display: none; }
+  .trend-table tr.is-link > td:first-child { background: linear-gradient(var(--kind, transparent), var(--kind, transparent)) left / 4px 100% no-repeat; }
   .trend-table tr > .is-name { max-width: 0; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 
