@@ -323,6 +323,11 @@ function weekHead(title, shown, weeks, onPick, badge = null) {
 // What to ride for a planned day: Kinomap routes of the length for a steady one, the creator's workouts for intervals
 // and the FTP test, those ridden longest ago first; for workouts not made yet, the way to the creator. A small
 // button with a play mark that opens them in a dialog, out of the way of the day's text.
+// Whether the plan holds the hard days back now (illness or its signs, the way back, a low HRV, short sleep, fatigue):
+// then the extras offered for a change leave out the hard ones (the pyramid, the drive workout).
+const hardHeld = (plan) => ["comeback", "unwell", "illnessSigns", "hrvLow", "shortSleep", "tired"].some((hold) => plan.holds?.includes(hold));
+const hardExtra = (name) => ["pyramid", "drive"].includes(workoutFromName(name).extra);
+
 function suggestionsButton(result, entries, type) {
   const rides = entries.map((entry) => ({ name: entry.name.replace(/^Kinomap - /, ""), km: (entry.summary?.distance ?? 0) / 1000, day: dayKey(entry.startMs, zone), kind: workoutKind(entry), workout: /\bftp\b/i.test(entry.name ?? ""), activity: entry.kinomapActivity ?? null }));
   const plan = result.plan;
@@ -335,7 +340,9 @@ function suggestionsButton(result, entries, type) {
   const items = steady
     ? routeSuggestions(rides, range, 5).map((route) => ({ name: route.name, route: true, activity: route.activity, note: t("suggestRouteNote", { km: displayNumber(Math.round(route.km * 10) / 10, 1), last: when(route.last) }), exact: route.km >= range[0] - 0.05 && route.km <= range[1] + 0.05 }))
     : workoutSuggestions(rides, type, 5, plan.intervals).map((workout) => ({ name: workout.name, note: t("suggestWorkoutNote", { last: when(workout.last) }), exact: workout.exact || type !== "intervals" }));
-  if (steady && !items.length && !(plan.kinomap?.extras ?? []).length) return null;
+  const offered = (plan.kinomap?.extras ?? []).filter((name) => !hardHeld(plan) || !hardExtra(name));
+  const leftOut = (plan.kinomap?.extras ?? []).length - offered.length;
+  if (steady && !items.length && !offered.length) return null;
   const button = node("button", { type: "button", class: "outline-button training-suggest-button" });
   const icon = svgNode("svg");
   icon.setAttribute("viewBox", "0 0 24 24");
@@ -400,12 +407,13 @@ function suggestionsButton(result, entries, type) {
     const body = [node("p", { class: "field-note" }, intro)];
     if (items.length) body.push(list);
     // For a change instead of a steady workout: the workouts made that the plan does not lay out itself.
-    const extras = steady ? plan.kinomap?.extras ?? [] : [];
+    const extras = steady ? offered : [];
     if (extras.length) {
       const extraList = node("ul", { class: "suggest-list" });
       for (const name of extras) extraList.append(suggestion(name, "", false));
       body.push(node("p", { class: "field-label" }, t("suggestExtras")), extraList);
     }
+    if (steady && leftOut) body.push(node("p", { class: "field-note" }, t("suggestExtrasHeld")));
     if (!steady && !items.some((item) => item.exact)) body.push(node("p", { class: "field-note" }, t(type === "intervals" ? "suggestNoIntervals" : "suggestNoTest", { repeats: plan.intervals.repeats, minutes: plan.intervals.minutes })));
     if (!steady) body.push(node("a", { href: "https://creator.kinomap.com/workout", target: "_blank", rel: "noopener", class: "suggest-creator" }, t("suggestCreator")));
     const actions = node("div", { class: "dialog-actions" });
