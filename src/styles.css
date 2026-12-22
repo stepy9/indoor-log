@@ -2112,6 +2112,8 @@ body.is-exercises-page .app-nav button[aria-pressed="true"]:not(.app-nav-exercis
 .activity-sessions[hidden] { display: none; }
 .activity-chip.is-action { cursor: pointer; font: inherit; font-size: var(--fs-md); font-weight: 600; }
 .activity-chip.is-action:hover { border-color: var(--accent); }
+/* What was due and can no longer be done: greyed and dashed, its tooltip still saying what it was. */
+.activity-chip.is-missed { border-style: dashed; background: transparent; color: var(--muted); font-weight: 500; }
 .activity-chip-list { position: absolute; top: calc(100% + 6px); right: 0; z-index: 5; display: none; min-width: 200px; margin: 0; padding: 8px 12px 8px 28px; border: 1px solid var(--line-strong); border-radius: var(--radius-md); background: var(--surface); color: var(--ink); font-weight: 400; white-space: normal; box-shadow: var(--shadow-pop); }
 .activity-chip-list li { padding: 2px 0; }
 .activity-chip:is(:hover, :focus-within) .activity-chip-list { display: block; }
