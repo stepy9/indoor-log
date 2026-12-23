@@ -1285,12 +1285,20 @@ function renderRegularity(entries) {
 
 // The efficiency factor of each steady workout over the range as dots, with a least-squares trend line.
 // Power and speed do not share a scale, so the one with more workouts is shown.
+const efficiencyOutlier = 0.3;
+
 function renderEfficiency(entries) {
   const chart = byId("fitnessEfficiencyChart");
   const all = entries.map((entry) => ({ entry, result: decoupling(entry, { short: view.efficiencyShort }) })).filter((item) => item.result?.efficiency > 0);
   for (const button of document.querySelectorAll("[data-efficiency-short]")) button.setAttribute("aria-pressed", String(view.efficiencyShort));
   const by = all.filter((item) => item.result.by === "power").length >= all.filter((item) => item.result.by === "speed").length ? "power" : "speed";
-  const results = all.filter((item) => item.result.by === by);
+  // A ride whose efficiency lies over 30 % off the median had its heart rate read wrong (a strap losing contact
+  // reads far too low, doubling the work per beat): it is left out, and named under the chart.
+  const kept = all.filter((item) => item.result.by === by);
+  const median = kept.map((item) => item.result.efficiency).sort((a, b) => a - b)[Math.floor(kept.length / 2)];
+  const sound = (item) => kept.length < 5 || Math.abs(item.result.efficiency / median - 1) <= efficiencyOutlier;
+  const results = kept.filter(sound);
+  const dropped = kept.filter((item) => !sound(item));
   // At a set heart rate: the one picked while it still takes a workout in, else the one taking the most.
   const atHeart = view.efficiencyBy === "heart";
   const takes = (bpm) => results.some((item) => outputAtHeartRate(item.result, bpm) != null);
@@ -1312,6 +1320,9 @@ function renderEfficiency(entries) {
     ? (points.length ? t("fitnessEfficiencyFewShort", { count: points.length }) : t("fitnessEfficiencyEmptyShort"))
     : points.length ? t("fitnessEfficiencyFew", { count: points.length }) : t("fitnessDecouplingEmpty");
   byId("fitnessEfficiencySummary").textContent = "";
+  const droppedNote = byId("fitnessEfficiencyDropped");
+  droppedNote.hidden = !dropped.length;
+  droppedNote.textContent = dropped.length ? t("fitnessEfficiencyDropped", { count: dropped.length, rides: dropped.map((item) => `${item.entry.name ?? ""} (${dayText(dayKey(item.entry.startMs, zone))})`).join(", ") }) : "";
   if (!has) return;
   const outputUnit = by === "power" ? "W" : "m/min";
   const unit = atHeart ? outputUnit : atOutput ? "bpm" : `${outputUnit} ${t("fitnessPerBeat")}`;
