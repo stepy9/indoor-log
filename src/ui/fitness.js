@@ -1456,10 +1456,7 @@ function renderEfficiencyHeart(results, bpm, output, by) {
   byId("fitnessEfficiencyBy").hidden = results.length < 3;
   const select = byId("fitnessEfficiencyHeart");
   select.hidden = !atHeart || bpm == null;
-  byId("fitnessEfficiencyNote").hidden = atHeart || atOutput;
-  byId("fitnessAtHeartNote").hidden = !atHeart;
-  byId("fitnessAtOutputNote").hidden = !atOutput;
-  byId("fitnessEfficiencyShortNote").hidden = !view.efficiencyShort;
+
   // The outputs to pick, on a 5 W step, each with the workouts it takes in.
   const outputSelect = byId("fitnessEfficiencyOutput");
   outputSelect.hidden = !atOutput || output == null;
