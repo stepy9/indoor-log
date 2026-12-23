@@ -312,7 +312,8 @@ export function drawPlanCard(card, result, { scores = null, withNextStep = false
   if (plan.taper) list.append(Object.assign(document.createElement("p"), { className: "field-note", textContent: t(`planTaper_${plan.taper}`) }));
   // How the training focus steers the week, as on the fitness page.
   // The least to ride on a day without the will: easy, for the habit.
-  if (plan.minimal) list.append(Object.assign(document.createElement("p"), { className: "field-note", textContent: t("planMinimal", { minutes: plan.minimal.minutes }) }));
+  // Beside the Today card, which says it already, it is left out.
+  if (plan.minimal && !withNextStep) list.append(Object.assign(document.createElement("p"), { className: "field-note", textContent: t("planMinimal", { minutes: plan.minimal.minutes }) }));
   if (plan.focus && !withNextStep) list.append(Object.assign(document.createElement("p"), { className: "field-note", textContent: t(`nextFocus_${plan.focus}`) }));
   const side = Object.assign(document.createElement("div"), { className: "diary-plan-side" });
   const body = Object.assign(document.createElement("div"), { className: "diary-plan-body" });
