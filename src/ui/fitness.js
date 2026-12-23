@@ -1321,12 +1321,13 @@ function renderEfficiency(entries) {
   if (!trend) return;
   const change = ((trend.to - trend.from) / trend.from) * 100;
   const changeText = `${change >= 0 ? "+" : ""}${displayNumber(change, 1)}`;
-  const outputText = (value) => `${displayNumber(value, by === "power" ? 0 : 1)} ${outputUnit}`;
+  // The picked value whole; the trend's ends with a decimal, so a small change does not read 91 W → 91 W.
+  const outputText = (value, digits = by === "power" ? 0 : 1) => `${displayNumber(value, digits)} ${outputUnit}`;
   const beats = trend.to - trend.from;
   byId("fitnessEfficiencySummary").textContent = atHeart
-    ? t("fitnessAtHeartTrend", { bpm, from: outputText(trend.from), to: outputText(trend.to), change: changeText })
+    ? t("fitnessAtHeartTrend", { bpm, from: outputText(trend.from, 1), to: outputText(trend.to, 1), change: changeText })
     : atOutput
-      ? t("fitnessAtOutputTrend", { output: outputText(output), from: Math.round(trend.from), to: Math.round(trend.to), change: `${beats >= 0 ? "+" : "−"}${displayNumber(Math.abs(beats), 0)}` })
+      ? t("fitnessAtOutputTrend", { output: outputText(output), from: displayNumber(trend.from, 1), to: displayNumber(trend.to, 1), change: `${beats >= 0 ? "+" : "−"}${displayNumber(Math.abs(beats), 1)}` })
       : t("fitnessEfficiencyTrend", { change: changeText });
 }
 
