@@ -1,5 +1,5 @@
 import { dayMs, noon } from "./dates.js";
-import { bestAverage, workoutKind } from "./analysis.js";
+import { bestAverage, isFtpTest, workoutKind } from "./analysis.js";
 import { addDays, dayKey } from "./diary.js";
 import { toRecords, valueOn } from "./history.js";
 
@@ -536,17 +536,23 @@ export function estimateMaxHeartRate(entries) {
 // The first ten minutes are left out as warm-up; the workout needs 20 minutes after them.
 const warmUpSeconds = 600;
 const decouplingMinimum = 1200;
+// With short, for the efficiency over shorter rides too: an easy ride of any kind (a fartlek's changing rate, a
+// recovery ride) from 10 minutes on, its first 5 minutes left out and 5 left after them. Less exact, as the heart
+// rate has barely settled; the halves' percent then means little and is not used.
+const shortWarmUpSeconds = 300;
+const shortMinimum = 300;
+const shortKinds = ["steady", "fartlek", "recovery"];
 
-export function decoupling(entry) {
-  if (workoutKind(entry) !== "steady") return null;
+export function decoupling(entry, { short = false } = {}) {
+  if (short ? !shortKinds.includes(workoutKind(entry)) || isFtpTest(entry) : workoutKind(entry) !== "steady") return null;
   const { seconds } = entry.records;
   const heartRate = heartRateOf(entry);
   const field = coverage(entry, "power") >= 0.5 ? "power" : "speed";
   const output = entry.records[field] ?? [];
   if (coverage(entry, "heartRate") < 0.5) return null;
-  const start = seconds[0] + warmUpSeconds;
+  const start = seconds[0] + (short ? shortWarmUpSeconds : warmUpSeconds);
   const end = seconds.at(-1);
-  if (end - start < decouplingMinimum) return null;
+  if (end - start < (short ? shortMinimum : decouplingMinimum)) return null;
   const middle = (start + end) / 2;
   const halves = [{ output: 0, heart: 0, time: 0 }, { output: 0, heart: 0, time: 0 }];
   const dts = steps(seconds);

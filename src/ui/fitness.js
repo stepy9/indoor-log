@@ -42,6 +42,7 @@ const view = {
   efficiencyBy: ["heart", "output"].includes(remembered().efficiencyBy) ? remembered().efficiencyBy : "beat",
   efficiencyHeart: Number.isFinite(remembered().efficiencyHeart) ? remembered().efficiencyHeart : null,
   efficiencyOutput: Number.isFinite(remembered().efficiencyOutput) ? remembered().efficiencyOutput : null,
+  efficiencyShort: remembered().efficiencyShort === true,
   // The rowing technique's bands of stroke rates switched off in the legend, by their first rate.
   techniqueMetric: remembered().techniqueMetric === "power" ? "power" : "distance",
   hiddenStrokeBands: Array.isArray(remembered().hiddenStrokeBands) ? remembered().hiddenStrokeBands : [],
@@ -1286,7 +1287,8 @@ function renderRegularity(entries) {
 // Power and speed do not share a scale, so the one with more workouts is shown.
 function renderEfficiency(entries) {
   const chart = byId("fitnessEfficiencyChart");
-  const all = entries.map((entry) => ({ entry, result: decoupling(entry) })).filter((item) => item.result?.efficiency > 0);
+  const all = entries.map((entry) => ({ entry, result: decoupling(entry, { short: view.efficiencyShort }) })).filter((item) => item.result?.efficiency > 0);
+  for (const button of document.querySelectorAll("[data-efficiency-short]")) button.setAttribute("aria-pressed", String(view.efficiencyShort));
   const by = all.filter((item) => item.result.by === "power").length >= all.filter((item) => item.result.by === "speed").length ? "power" : "speed";
   const results = all.filter((item) => item.result.by === by);
   // At a set heart rate: the one picked while it still takes a workout in, else the one taking the most.
@@ -1306,7 +1308,9 @@ function renderEfficiency(entries) {
   chart.toggleAttribute("hidden", !has);
   const empty = byId("fitnessEfficiencyEmpty");
   empty.hidden = has;
-  empty.textContent = points.length ? t("fitnessEfficiencyFew", { count: points.length }) : t("fitnessDecouplingEmpty");
+  empty.textContent = view.efficiencyShort
+    ? (points.length ? t("fitnessEfficiencyFewShort", { count: points.length }) : t("fitnessEfficiencyEmptyShort"))
+    : points.length ? t("fitnessEfficiencyFew", { count: points.length }) : t("fitnessDecouplingEmpty");
   byId("fitnessEfficiencySummary").textContent = "";
   if (!has) return;
   const outputUnit = by === "power" ? "W" : "m/min";
@@ -1344,14 +1348,17 @@ function trendChart(chart, points, label, seriesOf = null) {
   const xFor = (ms) => margin.left + ((ms - axisStart) / (axisEnd - axisStart)) * (width - margin.left - margin.right);
   const values = points.map((point) => point.value);
   const spread = Math.max(...values) - Math.min(...values) || Math.max(...values) * 0.1;
-  const minY = Math.max(0, Math.min(...values) - spread * 0.25);
-  const maxY = Math.max(...values) + spread * 0.25;
+  // Round values on the axis, 1, 2 or 5 times a power of ten apart, the range widened to whole steps.
+  const rough = (spread * 1.5) / 4;
+  const power = 10 ** Math.floor(Math.log10(rough));
+  const tick = [1, 2, 5, 10].map((factor) => factor * power).find((candidate) => candidate >= rough);
+  const minY = Math.max(0, Math.floor((Math.min(...values) - spread * 0.25) / tick) * tick);
+  const maxY = Math.ceil((Math.max(...values) + spread * 0.25) / tick) * tick;
   const yFor = (value) => margin.top + ((maxY - value) / (maxY - minY)) * (height - margin.top - margin.bottom);
-  // Enough decimals for the grid step, so no two labels read the same.
-  const digits = Math.min(3, Math.max(0, Math.ceil(-Math.log10((maxY - minY) / 4)) + 1));
+  // As many decimals as the step has.
+  const digits = Math.max(0, -Math.floor(Math.log10(tick)));
   const children = [];
-  for (let index = 0; index <= 4; index += 1) {
-    const value = minY + ((maxY - minY) * index) / 4;
+  for (let value = minY, index = 0; value <= maxY + tick / 1000; value += tick, index += 1) {
     children.push(node("line", { x1: margin.left, x2: width - margin.right, y1: yFor(value), y2: yFor(value), class: index ? "diary-grid" : "diary-axis" }));
     children.push(node("text", { x: margin.left - 8, y: yFor(value) + 4, class: "diary-axis-label" }, displayNumber(value, digits)));
   }
@@ -1452,6 +1459,7 @@ function renderEfficiencyHeart(results, bpm, output, by) {
   byId("fitnessEfficiencyNote").hidden = atHeart || atOutput;
   byId("fitnessAtHeartNote").hidden = !atHeart;
   byId("fitnessAtOutputNote").hidden = !atOutput;
+  byId("fitnessEfficiencyShortNote").hidden = !view.efficiencyShort;
   // The outputs to pick, on a 5 W step, each with the workouts it takes in.
   const outputSelect = byId("fitnessEfficiencyOutput");
   outputSelect.hidden = !atOutput || output == null;
@@ -1649,6 +1657,13 @@ export function setupFitness({ onOpen }) {
     button.addEventListener("click", () => {
       view.efficiencyBy = button.dataset.efficiencyBy;
       save({ efficiencyBy: view.efficiencyBy });
+      render();
+    });
+  }
+  for (const button of document.querySelectorAll("[data-efficiency-short]")) {
+    button.addEventListener("click", () => {
+      view.efficiencyShort = !view.efficiencyShort;
+      save({ efficiencyShort: view.efficiencyShort });
       render();
     });
   }
