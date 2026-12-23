@@ -57,7 +57,10 @@ export function trainingShown(entries) {
 export function partsList(scored) {
   const mark = (share) => (share >= 0.8 ? "✓" : share >= 0.5 ? "~" : "✗");
   const tone = (share) => (share >= 0.8 ? "good" : share >= 0.5 ? "fair" : "poor");
-  return scored.parts.filter((part) => part.share != null).map((part) => (scored.eased && part.key === "zone" && part.share >= 0.8
+  // A part only told, not scored (the start), stays grey: ✓ when kept, ↑ when too fast, never a red ✗.
+  return scored.parts.filter((part) => part.share != null).map((part) => (part.info
+    ? { text: `${part.share >= 0.8 ? "✓" : "↑"} ${t(`scorePart_${part.key}`, part)}`, tone: "eased" }
+    : scored.eased && part.key === "zone" && part.share >= 0.8
     ? { text: `✓ ${t("scorePart_zone", part)} (${t("scoreEasedDay")})`, tone: "eased" }
     : { text: `${mark(part.share)} ${t(`scorePart_${part.key}`, part)}`, tone: tone(part.share) }));
 }

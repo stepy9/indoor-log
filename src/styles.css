@@ -2494,3 +2494,4 @@ svg[hidden] { display: none; }
 .warmup-side .field-note { margin: 0; }
 .warmup-side .routine-open { font-size: var(--fs-xs); }
 .training-today-least { margin-top: 14px; }
+.activity-heart-suspect { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px; border-radius: var(--radius-md); border-left: 3px solid var(--danger); background: var(--surface-2, var(--bg)); font-size: var(--fs-sm); }

@@ -819,7 +819,7 @@ function render() {
   renderSessions(entry, settings);
   byId("activityBody").replaceChildren(...[
     // A heart rate read wrong stays in the tiles and the chart, but nothing is scored or measured by it.
-    entry.heartRateBad ? element("p", "field-note activity-heart-bad", t("activityHeartRateBad")) : null,
+    entry.heartRateBad ? element("p", "field-note activity-heart-bad", t("activityHeartRateBad")) : heartSuspect(entry),
     tiles(entry, settings), readinessCard(entry, settings), chart(entry, steadyTargets(counted, settings, trainingPlan(view.entries, entry.sport)?.workouts)), intensityCard(counted, settings), lapsTable(entry), bestEfforts(entry), sameWorkout(entry), noteCard(entry),
   ].filter(Boolean));
 }
@@ -845,6 +845,48 @@ function step(by) {
   history.replaceState(history.state, "", `#a=${encodeURIComponent(next.id)}`);
 }
 
+// A heart rate that looks read wrong: the work per beat over 30 % off the median of the sport's other easy rides
+// (at least five), as the aerobic efficiency leaves such a ride out; one too low also under 60 % of the maximum. Offered to mark, or to keep as it is; either
+// answer is saved with the activity, so it is asked once. Null when nothing looks off.
+const efficiencyMedians = new Map();
+function efficiencyMedian(sport, by) {
+  const key = `${sport}:${by}`;
+  if (!efficiencyMedians.has(key)) {
+    const values = view.entries.filter((other) => other.sport === sport && !other.heartRateBad)
+      .map((other) => decoupling(other, { short: true })).filter((result) => result?.by === by && result.efficiency > 0)
+      .map((result) => result.efficiency).sort((a, b) => a - b);
+    efficiencyMedians.set(key, values.length >= 5 ? values[Math.floor(values.length / 2)] : null);
+  }
+  return efficiencyMedians.get(key);
+}
+
+function heartSuspect(entry) {
+  if (entry.heartRateBad || entry.heartRateChecked) return null;
+  const result = decoupling(entry, { short: true });
+  const median = result?.efficiency > 0 ? efficiencyMedian(entry.sport, result.by) : null;
+  if (!median || Math.abs(result.efficiency / median - 1) <= 0.3) return null;
+  // Too low only when low outright too, under 60 % of the maximum: a hard ride has more work per beat by itself.
+  const max = forSport(settingsFor(view.entries), entry.sport, entry.startMs).maxHeartRate;
+  if (result.efficiency > median && !(result.heart < (max > 0 ? max * 0.6 : 100))) return null;
+  const box = element("div", "activity-heart-suspect");
+  const answer = (label, patch, toast) => {
+    const button = element("button", "outline-button", t(label));
+    button.type = "button";
+    button.addEventListener("click", async () => {
+      Object.assign(entry, patch);
+      await saveEntries([entry]).catch(() => {});
+      efficiencyMedians.clear();
+      showToast(t(toast));
+      render();
+    });
+    return button;
+  };
+  box.append(element("span", "", t(result.efficiency > median ? "activityHeartSuspectLow" : "activityHeartSuspectHigh", { heart: Math.round(result.heart) })),
+    answer("activityHeartSuspectMark", { heartRateBad: true }, "activityHeartSuspectMarked"),
+    answer("activityHeartSuspectKeep", { heartRateChecked: true }, "activityHeartSuspectKept"));
+  return box;
+}
+
 // Set while the detail closes to go on elsewhere (comparison, editing) rather than back.
 let leaving = false;
 function close() {
@@ -853,6 +895,7 @@ function close() {
 
 export async function openActivity(entry) {
   bestCache.clear();
+  efficiencyMedians.clear();
   view.entries = await listEntries();
   // The newest copy from the library, so an edit since the click shows.
   view.entry = view.entries.find((other) => other.id === entry.id) ?? entry;

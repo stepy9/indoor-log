@@ -438,7 +438,7 @@ test("a steady workout's start is told against the power to start at, not scored
   const planned = { type: "usual", usualMinutes: 13, heart: [129, 143], watts: 85 };
   const even = scoreWorkout({ ...facts, startPower: 86 }, planned);
   const fast = scoreWorkout({ ...facts, startPower: 108 }, planned);
-  assert.deepEqual(fast.parts.find((part) => part.key === "start"), { key: "start", share: 0, power: 108, watts: 85 });
+  assert.deepEqual(fast.parts.find((part) => part.key === "start"), { key: "start", share: 0, power: 108, watts: 85, info: true });
   assert.equal(even.parts.find((part) => part.key === "start").share, 1);
   // Told only: the score is the same.
   assert.equal(fast.score, even.score);

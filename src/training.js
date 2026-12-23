@@ -263,7 +263,7 @@ export function scoreWorkout(facts, planned, fallback = null, eased = null) {
       // fine, 20 % over it or more too fast (the heart then climbs early and stays up).
       if (targets.watts && facts.startPower && !facts.extra) {
         const over = facts.startPower / targets.watts;
-        part("start", clamp(1 - (over - 1.05) / 0.15), { power: round(facts.startPower), watts: targets.watts });
+        part("start", clamp(1 - (over - 1.05) / 0.15), { power: round(facts.startPower), watts: targets.watts, info: true });
       }
     }
   }
