@@ -23,13 +23,14 @@ export const savesToLibrary = () => savedDefaults().saveToLibrary !== false;
 // kind is the workout type picked in the converter; empty leaves it to the data.
 // extra holds the trainer's name and the resistance set for the activity.
 // An activity opened from the library (edited) goes back to it whatever the setting, under the name it now has.
-export async function rememberWorkout(workout, kind = "", { trainer, resistance, edited = null, always = false, kinomapActivity = null } = {}) {
+export async function rememberWorkout(workout, kind = "", { trainer, resistance, heartRateBad = false, edited = null, always = false, kinomapActivity = null } = {}) {
   if (!workout || (!edited && !always && !savesToLibrary())) return false;
   try {
     const entry = entryFromWorkout(workout, { exported: true });
     if (kind) entry.kind = kind;
     if (trainer) entry.trainer = trainer;
     if (resistance > 0) entry.resistance = resistance;
+    if (heartRateBad) entry.heartRateBad = true;
     if (edited) entry.renamed = true;
     // The ride in Kinomap, for a link to it (and from there to its video); kept from the entry changed.
     const activity = kinomapActivity ?? edited?.kinomapActivity ?? null;

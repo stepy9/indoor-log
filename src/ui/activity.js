@@ -12,7 +12,7 @@ import { saveDefaults, savedDefaults, settingsChanged } from "./preferences.js";
 import { bestAverage, bestTime, effortDistances, lapValue, paceFrom, series, downsample, workoutKind } from "../analysis.js";
 import { deleteEntry, listEntries, saveEntries } from "../library.js";
 import { sameWorkoutHistory } from "../same-workout.js";
-import { activityLoad, aerobicEffect, benefitGroup, decoupling, formState, forSport, loadHistory, primaryBenefit, workKilojoules } from "../fitness.js";
+import { withoutHeartRate, activityLoad, aerobicEffect, benefitGroup, decoupling, formState, forSport, loadHistory, primaryBenefit, workKilojoules } from "../fitness.js";
 import { hrvDays, hrvOn } from "../hrv.js";
 import { powerPerStroke } from "../technique.js";
 import { shortSleepHours, sleepDebtOn } from "../sleep.js";
@@ -100,7 +100,7 @@ function tiles(entry, settings) {
     return tile;
   }));
   // The day's plan and how it was kept, a wide tile at the end.
-  const planned = planTile(entry, settings);
+  const planned = planTile(entry.heartRateBad ? withoutHeartRate(entry) : entry, settings);
   if (planned) box.append(planned);
   return box;
 }
@@ -797,6 +797,7 @@ function renderSessions(entry, settings) {
 function render() {
   const entry = view.entry;
   const settings = settingsFor(view.entries);
+  const counted = entry.heartRateBad ? withoutHeartRate(entry) : entry;
   byId("activityDetailName").textContent = entry.name.replace(/^Kinomap - /, "");
   const meta = [longDate(entry.startMs), sportLabel(entry.sport), kindLabel(workoutKind(entry), entry.sport),
     entry.resistance ? `${t("resistance")} ${entry.resistance}` : null,
@@ -815,7 +816,9 @@ function render() {
   byId("activityOlder").disabled = index < 0 || index >= view.entries.length - 1;
   renderSessions(entry, settings);
   byId("activityBody").replaceChildren(...[
-    tiles(entry, settings), readinessCard(entry, settings), chart(entry, steadyTargets(entry, settings, trainingPlan(view.entries, entry.sport)?.workouts)), intensityCard(entry, settings), lapsTable(entry), bestEfforts(entry), sameWorkout(entry), noteCard(entry),
+    // A heart rate read wrong stays in the tiles and the chart, but nothing is scored or measured by it.
+    entry.heartRateBad ? element("p", "field-note activity-heart-bad", t("activityHeartRateBad")) : null,
+    tiles(entry, settings), readinessCard(entry, settings), chart(entry, steadyTargets(counted, settings, trainingPlan(view.entries, entry.sport)?.workouts)), intensityCard(counted, settings), lapsTable(entry), bestEfforts(entry), sameWorkout(entry), noteCard(entry),
   ].filter(Boolean));
 }
 

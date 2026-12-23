@@ -1322,7 +1322,8 @@ function renderEfficiency(entries) {
   byId("fitnessEfficiencySummary").textContent = "";
   const droppedNote = byId("fitnessEfficiencyDropped");
   droppedNote.hidden = !dropped.length;
-  droppedNote.textContent = dropped.length ? t("fitnessEfficiencyDropped", { count: dropped.length, rides: dropped.map((item) => `${item.entry.name ?? ""} (${dayText(dayKey(item.entry.startMs, zone))})`).join(", ") }) : "";
+  droppedNote.textContent = dropped.length ? t("fitnessEfficiencyDropped", { count: dropped.length }) : "";
+  droppedNote.dataset.tip = dropped.map((item) => `${dayText(dayKey(item.entry.startMs, zone))} · ${(item.entry.name ?? "").replace(/^Kinomap - /, "")}`).join("\n");
   if (!has) return;
   const outputUnit = by === "power" ? "W" : "m/min";
   const unit = atHeart ? outputUnit : atOutput ? "bpm" : `${outputUnit} ${t("fitnessPerBeat")}`;

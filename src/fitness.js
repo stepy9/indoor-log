@@ -671,7 +671,9 @@ export function heartRateOf(entry) {
 }
 
 // The activity as the analysis reads it: its average heart rate over the clean readings, the records as recorded.
+// One marked as read wrong comes without its heart rate at all.
 export function withCleanHeartRate(entry) {
+  if (entry.heartRateBad) return withoutHeartRate(entry);
   if (!entry.records?.heartRate || !entry.summary) return entry;
   const values = heartRateOf(entry);
   if (values === entry.records.heartRate) return entry;
@@ -685,6 +687,16 @@ export function withCleanHeartRate(entry) {
     }
   });
   return time ? { ...entry, summary: { ...entry.summary, avgHeartRate: Math.round(sum / time) } } : entry;
+}
+
+export function withoutHeartRate(entry) {
+  const { heartRate, ...records } = entry.records ?? {};
+  return {
+    ...entry,
+    ...(entry.records ? { records } : {}),
+    summary: { ...entry.summary, avgHeartRate: null, maxHeartRate: null },
+    ...(entry.laps ? { laps: entry.laps.map((lap) => ({ ...lap, avgHeartRate: null, maxHeartRate: null })) } : {}),
+  };
 }
 
 // Each lap's average heart rate over the clean readings (the records' seconds counted from the activity's start),

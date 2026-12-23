@@ -2485,3 +2485,6 @@ svg[hidden] { display: none; }
 
 /* The analysis' short tables (power curve, records) grow to their rows instead of scrolling a row or two. */
 .laps-scroll:has(> :is(#fitnessCurveTable, #fitnessRecords, #fitnessRecordTimes)) { max-height: none; }
+
+#fitnessEfficiencyDropped { cursor: help; text-decoration: underline dotted; text-underline-offset: 3px; justify-self: start; width: fit-content; }
+.activity-heart-bad { margin: 0; color: var(--danger); }

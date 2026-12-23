@@ -7,7 +7,8 @@ import { rememberWorkout } from "./library.js";
 import { trainerFor } from "./trainers.js";
 
 // The trainer and resistance picked in the converter, saved with the activity.
-const trainerSettings = () => ({ trainer: trainerFor(elements.trainer.value)?.name, resistance: Number(elements.resistance.value) || null });
+// And whether its heart rate was read wrong.
+const trainerSettings = () => ({ trainer: trainerFor(elements.trainer.value)?.name, resistance: Number(elements.resistance.value) || null, heartRateBad: document.getElementById("heartRateBadToggle").checked });
 
 // What saving the open activity would keep, as one text: two equal ones mean nothing was changed in between.
 export function workoutFingerprint() {

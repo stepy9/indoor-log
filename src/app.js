@@ -561,6 +561,7 @@ async function loadKinomap(file, sourceDirectoryHandle = null, { keepBatch = fal
   if (!keepBatch) {
     state.zoneChoice = null;
     elements.workoutKind.value = "";
+    byId("heartRateBadToggle").checked = false;
     state.cadenceManual = null;
     resetTrim();
     setMetricSources();
@@ -901,6 +902,7 @@ async function openLibraryEntry(entry) {
   }
   elements.activityName.value = entry.name;
   elements.workoutKind.value = entry.kind ?? "";
+  byId("heartRateBadToggle").checked = Boolean(entry.heartRateBad);
   render();
   // The converter's tab first, then its workspace over the file picking it may have shown.
   openConverter();
@@ -1154,6 +1156,8 @@ setupLibrary({ onEdit: openLibraryEntry, onRestore: () => {
 } });
 setupCompare({ onConverter: drawChart, canLeave: confirmLeave });
 setupActivity({ onCompare: openInCompare, onEdit: openLibraryEntry });
+// Marking the heart rate as read wrong is a change to save.
+byId("heartRateBadToggle").addEventListener("change", () => render());
 // The version the page was built as, beside what the app does.
 const appVersion = typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : "";
 for (const element of document.querySelectorAll(".app-version")) element.textContent = appVersion ? `v ${appVersion}` : "";
