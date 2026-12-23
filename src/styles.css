@@ -2465,3 +2465,9 @@ svg[hidden] { display: none; }
   .diary-calendar.is-week .diary-day-off { margin-right: 0; border: 1px dashed var(--line-strong); border-radius: var(--radius-xs); }
   .diary-calendar.is-week .diary-day-off .diary-day-off-name { visibility: visible; }
 }
+
+/* Room between the content and the scrollbar of the activity's and the settings' scrolling parts, where the scrollbar
+   takes room of its own (not on a phone, whose scrollbar lies over the content). */
+@media (min-width: 641px) {
+  .activity-body, .settings-panes { padding-right: 12px; }
+}
