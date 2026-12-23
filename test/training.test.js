@@ -432,3 +432,15 @@ test("a drive workout is known by its name, picked by the usual length and score
   assert.deepEqual(scored.parts.map((part) => [part.key, part.share]), [["repeats", 1], ["push", 0.75]]);
   assert.equal(scored.score, 88);
 });
+
+test("a steady workout's start is told against the power to start at, not scored", () => {
+  const facts = { minutes: 13, kind: "steady", heart: { inside: 600, below: 0, above: 0 }, drift: null, laps: [] };
+  const planned = { type: "usual", usualMinutes: 13, heart: [129, 143], watts: 85 };
+  const even = scoreWorkout({ ...facts, startPower: 86 }, planned);
+  const fast = scoreWorkout({ ...facts, startPower: 108 }, planned);
+  assert.deepEqual(fast.parts.find((part) => part.key === "start"), { key: "start", share: 0, power: 108, watts: 85 });
+  assert.equal(even.parts.find((part) => part.key === "start").share, 1);
+  // Told only: the score is the same.
+  assert.equal(fast.score, even.score);
+  assert.equal(scoreWorkout(facts, planned).parts.some((part) => part.key === "start"), false);
+});

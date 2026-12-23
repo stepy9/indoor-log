@@ -78,6 +78,12 @@ export function workoutFacts(entry, heart, planned) {
     heart: heartTimes,
     drift: decoupling(entry)?.percent ?? null,
     laps: (entry.laps ?? []).map((lap) => ({ seconds: lap.timerSeconds ?? (lap.endMs - lap.startMs) / 1000, power: lap.avgPower ?? null, cadence: lap.avgCadence ?? null, intensity: lap.intensity ?? null })),
+    // The start: the average power of the first three minutes, against the power the day said to start at.
+    startPower: (() => {
+      const { seconds = [], power = [] } = entry.records ?? {};
+      const first = seconds.map((second, index) => index).filter((index) => seconds[index] - seconds[0] < 180 && power[index] > 0);
+      return seconds.at(-1) - seconds[0] >= 360 && first.length >= 60 ? first.reduce((sum, index) => sum + power[index], 0) / first.length : null;
+    })(),
     testMinutes: test?.minutes ?? null,
     testHalves: test?.halves ?? null,
   };

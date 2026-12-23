@@ -667,5 +667,6 @@ export function steadyStartWatts(workouts, heartRange, today) {
 }
 
 // The cadence to keep steady workouts at, by sport: strokes a minute on the rower, turns of the pedals on the bike.
-// The effort changes with the force of each stroke or the resistance, not with a faster cadence.
-export const steadyCadence = { rowing: [20, 24], cycling: [80, 95] };
+// The effort changes with the force of each stroke or the resistance, not with a faster cadence; on the rower 18–22,
+// so a strong stroke at a slow rate keeps the power (and the heart) where an easy ride wants it.
+export const steadyCadence = { rowing: [18, 22], cycling: [80, 95] };

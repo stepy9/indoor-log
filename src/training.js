@@ -241,6 +241,12 @@ export function scoreWorkout(facts, planned, fallback = null, eased = null) {
       const driftValue = facts.extra ? null : facts.drift;
       const drift = part("drift", driftValue == null ? null : clamp(1 - (driftValue - 5) / 5), { drift: driftValue == null ? null : Math.round(driftValue * 10) / 10 });
       score = weighted("steady", { zone, time, drift });
+      // The start, told but not scored: the first three minutes' power at most 5 % over the power to start at is
+      // fine, 20 % over it or more too fast (the heart then climbs early and stays up).
+      if (targets.watts && facts.startPower && !facts.extra) {
+        const over = facts.startPower / targets.watts;
+        part("start", clamp(1 - (over - 1.05) / 0.15), { power: round(facts.startPower), watts: targets.watts });
+      }
     }
   }
   if (score == null) return null;
