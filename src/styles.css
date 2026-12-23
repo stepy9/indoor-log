@@ -1512,6 +1512,7 @@ input.is-invalid[aria-invalid="true"], input.is-invalid[aria-invalid="true"]:foc
 .swap-warning { color: var(--warning); font-size: var(--fs-sm); }
 .diary-plan-row.is-excused .diary-plan-text { color: var(--muted); }
 .excuse-dialog { width: min(var(--dialog-sm), calc(100vw - 32px)); }
+.excuse-dialog:not(.confirm-dialog):not(.swap-dialog) { width: min(620px, calc(100vw - 32px)); }
 .excuse-reasons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 .excuse-reasons button { height: var(--control-sm); padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--control-radius); color: var(--ink); background: var(--surface); font-size: var(--control-font); }
 .excuse-reasons button:hover { border-color: var(--accent); }
