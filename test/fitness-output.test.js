@@ -23,3 +23,14 @@ test("an activity marked with its heart rate read wrong comes to the analyses wi
   assert.equal(clean.laps[0].avgHeartRate, null);
   assert.deepEqual(entry.records.heartRate, [90, 91]);
 });
+
+test("a speed in whole metres a second comes again from the distance over 10 s", async () => {
+  const { withSmoothSpeed } = await import("../src/library.js");
+  const seconds = Array.from({ length: 21 }, (_, i) => i);
+  const distance = seconds.map((s) => Math.floor(s * 3.3));
+  const speed = distance.map((d, i) => (i ? d - distance[i - 1] : null));
+  const smooth = withSmoothSpeed({ records: { seconds, distance, speed } }).records.speed;
+  assert.ok(smooth.slice(1).every((v) => v > 3.1 && v < 3.5), smooth.join());
+  const kept = { records: { seconds, distance, speed: seconds.map(() => 3.3) } };
+  assert.equal(withSmoothSpeed(kept), kept);
+});

@@ -25,6 +25,22 @@ function columns(records) {
 
 const lapFields = ["startMs", "endMs", "timerSeconds", "distance", "avgHeartRate", "maxHeartRate", "avgPower", "maxPower", "avgCadence", "avgSpeed", "intensity", "target", "targetType", "resistance"];
 
+// An activity read back from a FIT before its speed was taken over 10 s has it in whole metres a second (3, 4, 3…),
+// from a distance kept in whole metres: its speed comes again from the distance over 5 s either side.
+export function withSmoothSpeed(entry) {
+  const { speed, distance, seconds } = entry.records ?? {};
+  if (!speed?.length || !distance?.length || !seconds?.length) return entry;
+  const known = speed.filter((value) => value != null);
+  if (!known.length || !known.every(Number.isInteger)) return entry;
+  const smooth = seconds.map((_, index) => {
+    const from = Math.max(0, index - 5);
+    const to = Math.min(seconds.length - 1, index + 5);
+    if (!index || distance[from] == null || distance[to] == null || !(seconds[to] > seconds[from])) return speed[index];
+    return round((distance[to] - distance[from]) / (seconds[to] - seconds[from]), 3);
+  });
+  return { ...entry, records: { ...entry.records, speed: smooth } };
+}
+
 // A converted or merged workout, as buildWorkout returns it.
 // exported marks the workout as saved when its FIT was exported, with every setting the user made.
 export function entryFromWorkout(workout, { name = workout.activityName, savedAt = Date.now(), exported = false } = {}) {
@@ -67,10 +83,13 @@ export function entryFromFit(fit, { name, savedAt = Date.now(), trainerFor = () 
   const cadenceScale = sport === "running" ? 2 : 1;
   const scaled = (value) => (value == null ? null : value * cadenceScale);
   const first = fit.records[0].distance ?? 0;
+  // The speed as recorded; else from the distance over 5 s either side, as a distance kept in whole metres gives
+  // 3 m one second and 4 m the next, a pace jumping between 2:05 and 2:47 from one second to the next.
   const records = fit.records.map((record, index, list) => {
-    const previous = list[index - 1];
-    const speed = previous && record.distance != null && previous.distance != null && record.timeMs > previous.timeMs
-      ? (record.distance - previous.distance) / ((record.timeMs - previous.timeMs) / 1000) : null;
+    const before = list[Math.max(0, index - 5)];
+    const after = list[Math.min(list.length - 1, index + 5)];
+    const speed = record.speed ?? (index && before.distance != null && after.distance != null && after.timeMs > before.timeMs
+      ? (after.distance - before.distance) / ((after.timeMs - before.timeMs) / 1000) : null);
     return { ...record, cadence: scaled(record.cadence), distance: record.distance == null ? null : record.distance - first, speed };
   });
   const pick = (field) => finite(records.map((record) => record[field]));
@@ -353,5 +372,5 @@ function withCalories(entry) {
 
 export async function listEntries() {
   const entries = await run("readonly", (store) => store.getAll());
-  return entries.map(withCalories).sort((a, b) => b.startMs - a.startMs);
+  return entries.map((entry) => withCalories(withSmoothSpeed(entry))).sort((a, b) => b.startMs - a.startMs);
 }
