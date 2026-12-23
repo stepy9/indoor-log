@@ -640,12 +640,16 @@ export function routineBlock(day = todayKey(zone), { recovery = null } = {}) {
     block.append(line);
   }
   // Each saved set in the plan, counted for the week: green once its planned days are reached, never a streak lost.
+  // Beside the last button, as the other parts of the day put their note, with the way to pick another set.
+  const side = element("div", "warmup-side");
   for (const entry of routineSaved()) {
     const { done: count, target } = weekCount(routineLog(), routinePlan(), entry, day);
     if (!target) continue;
-    block.append(element("p", `field-note routine-week${count >= target ? " is-reached" : ""}`, t("routineWeek", { name: entry.name, done: count, target })));
+    side.append(element("p", `field-note routine-week${count >= target ? " is-reached" : ""}`, t("routineWeek", { name: entry.name, done: count, target })));
   }
-  block.append(button("link-button", t("routineOpen"), openRoutine));
+  side.append(button("link-button routine-open", t("routineOpen"), openRoutine));
+  const heads = block.querySelectorAll(":scope > .warmup-head");
+  (heads.length ? heads[heads.length - 1] : block).append(side);
   return block;
 }
 
