@@ -578,6 +578,29 @@ export function outputAtHeartRate(result, bpm) {
   return result.output * (bpm / result.heart);
 }
 
+// The heart rate at a set output, the other way round: the steady workouts whose average output after the warm-up
+// lies within 8 % of it, each one's average heart rate scaled to that output by its efficiency factor.
+export const outputWindow = 0.08;
+
+export function heartRateAtOutput(result, output) {
+  if (!result || !(result.output > 0) || !(result.heart > 0) || !(output > 0) || Math.abs(result.output - output) > output * outputWindow) return null;
+  return result.heart * (output / result.output);
+}
+
+// The reference output on a 5 W (or 5 m/min) step that takes the most workouts in; a tie goes to the one nearest them.
+export function commonOutput(results) {
+  const outputs = results.map((result) => result?.output).filter((value) => value > 0);
+  if (!outputs.length) return null;
+  let best = null;
+  for (let value = Math.max(5, Math.floor(Math.min(...outputs) / 5) * 5); value <= Math.ceil(Math.max(...outputs) / 5) * 5; value += 5) {
+    const near = outputs.filter((item) => Math.abs(item - value) <= value * outputWindow);
+    const count = near.length;
+    const off = near.reduce((sum, item) => sum + Math.abs(item - value), 0);
+    if (!best || count > best.count || (count === best.count && off < best.off)) best = { value, count, off };
+  }
+  return best.value;
+}
+
 // The reference heart rate on a 5 bpm step that takes the most workouts in; a tie goes to the lower one.
 export function commonHeartRate(results) {
   const hearts = results.map((result) => result?.heart).filter((value) => value > 0);

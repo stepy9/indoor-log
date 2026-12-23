@@ -1,7 +1,7 @@
 import { cleanEntries } from "./entries.js";
 import { planLevelText } from "./units.js";
 import { labelCells, node } from "./dom.js";
-import { ftpRecords, weightRecords, activityLoad, estimateMaxHeartRate, ftpOn, ftpSourceOn, ftpSuggestion, curveDurations, decoupling, outputAtHeartRate, commonHeartRate, heartRateWindow, fatigueDays, fitnessDays, forSport, formState, formSummary, heartRateAt, freshInDays, goalForecast, goalPlan, weightOn, heartRateZones, loadHistory, powerCurve, powerZones, timeInZones, lapHeartRates, focusAdvice, trainingFocus } from "../fitness.js";
+import { ftpRecords, weightRecords, activityLoad, estimateMaxHeartRate, ftpOn, ftpSourceOn, ftpSuggestion, curveDurations, decoupling, outputAtHeartRate, commonHeartRate, heartRateWindow, heartRateAtOutput, commonOutput, outputWindow, fatigueDays, fitnessDays, forSport, formState, formSummary, heartRateAt, freshInDays, goalForecast, goalPlan, weightOn, heartRateZones, loadHistory, powerCurve, powerZones, timeInZones, lapHeartRates, focusAdvice, trainingFocus } from "../fitness.js";
 import { bestTime, effortDistances, isFtpTest, workoutKind } from "../analysis.js";
 import { longestByWeek, nextStep, planAdvice, steadyCadence, steadyStartWatts, suggestedLevels, trainingDays, weekChecklist, weekPlan, planSpan, outlookWeeks } from "../plan.js";
 import { axisTicks, dayMs, mondayOf, noon, todayKey } from "../dates.js";
@@ -39,8 +39,9 @@ const view = {
   // The records show the best powers by duration or the best times by distance.
   recordsBy: "duration",
   // The aerobic efficiency as the output per beat ("beat") or as the output at a set heart rate ("heart").
-  efficiencyBy: remembered().efficiencyBy === "heart" ? "heart" : "beat",
+  efficiencyBy: ["heart", "output"].includes(remembered().efficiencyBy) ? remembered().efficiencyBy : "beat",
   efficiencyHeart: Number.isFinite(remembered().efficiencyHeart) ? remembered().efficiencyHeart : null,
+  efficiencyOutput: Number.isFinite(remembered().efficiencyOutput) ? remembered().efficiencyOutput : null,
   // The rowing technique's bands of stroke rates switched off in the legend, by their first rate.
   techniqueMetric: remembered().techniqueMetric === "power" ? "power" : "distance",
   hiddenStrokeBands: Array.isArray(remembered().hiddenStrokeBands) ? remembered().hiddenStrokeBands : [],
@@ -1292,9 +1293,13 @@ function renderEfficiency(entries) {
   const atHeart = view.efficiencyBy === "heart";
   const takes = (bpm) => results.some((item) => outputAtHeartRate(item.result, bpm) != null);
   const bpm = !results.length ? null : Number.isFinite(view.efficiencyHeart) && takes(view.efficiencyHeart) ? view.efficiencyHeart : commonHeartRate(results.map((item) => item.result));
-  renderEfficiencyHeart(results, bpm);
-  const valueOf = (result) => (atHeart ? outputAtHeartRate(result, bpm) : result.efficiency);
-  const points = results.map((item) => ({ entry: item.entry, ms: item.entry.startMs, value: valueOf(item.result), heart: item.result.heart })).filter((point) => point.value != null).sort((a, b) => a.ms - b.ms);
+  // At a set output: the heart rate it took, the one picked while it still takes a workout in, else the most common.
+  const atOutput = view.efficiencyBy === "output";
+  const takesOutput = (value) => results.some((item) => heartRateAtOutput(item.result, value) != null);
+  const output = !results.length ? null : Number.isFinite(view.efficiencyOutput) && takesOutput(view.efficiencyOutput) ? view.efficiencyOutput : commonOutput(results.map((item) => item.result));
+  renderEfficiencyHeart(results, bpm, output, by);
+  const valueOf = (result) => (atHeart ? outputAtHeartRate(result, bpm) : atOutput ? heartRateAtOutput(result, output) : result.efficiency);
+  const points = results.map((item) => ({ entry: item.entry, ms: item.entry.startMs, value: valueOf(item.result), heart: item.result.heart, output: item.result.output })).filter((point) => point.value != null).sort((a, b) => a.ms - b.ms);
   // Two dots tell nothing over months: the chart waits for three, the least a trend is drawn from, and says till then
   // how many workouts counted and why so few (only steady ones over 30 minutes do).
   const has = points.length >= 3;
@@ -1305,15 +1310,20 @@ function renderEfficiency(entries) {
   byId("fitnessEfficiencySummary").textContent = "";
   if (!has) return;
   const outputUnit = by === "power" ? "W" : "m/min";
-  const unit = atHeart ? outputUnit : `${outputUnit} ${t("fitnessPerBeat")}`;
-  const trend = trendChart(chart, points, (point, digits) => `${dayText(dayKey(point.ms, zone))} · ${point.entry.name ?? ""}: ${displayNumber(point.value, digits)} ${unit}${atHeart ? ` (${t("fitnessAtHeartActual", { bpm: Math.round(point.heart) })})` : ""}`);
+  const unit = atHeart ? outputUnit : atOutput ? "bpm" : `${outputUnit} ${t("fitnessPerBeat")}`;
+  const actual = (point) => atHeart ? ` (${t("fitnessAtHeartActual", { bpm: Math.round(point.heart) })})`
+    : atOutput ? ` (${t("fitnessAtOutputActual", { output: `${displayNumber(point.output, by === "power" ? 0 : 1)} ${outputUnit}` })})` : "";
+  const trend = trendChart(chart, points, (point, digits) => `${dayText(dayKey(point.ms, zone))} · ${point.entry.name ?? ""}: ${displayNumber(point.value, atOutput ? 0 : digits)} ${unit}${actual(point)}`);
   if (!trend) return;
   const change = ((trend.to - trend.from) / trend.from) * 100;
   const changeText = `${change >= 0 ? "+" : ""}${displayNumber(change, 1)}`;
   const outputText = (value) => `${displayNumber(value, by === "power" ? 0 : 1)} ${outputUnit}`;
+  const beats = trend.to - trend.from;
   byId("fitnessEfficiencySummary").textContent = atHeart
     ? t("fitnessAtHeartTrend", { bpm, from: outputText(trend.from), to: outputText(trend.to), change: changeText })
-    : t("fitnessEfficiencyTrend", { change: changeText });
+    : atOutput
+      ? t("fitnessAtOutputTrend", { output: outputText(output), from: Math.round(trend.from), to: Math.round(trend.to), change: `${beats >= 0 ? "+" : "−"}${displayNumber(Math.abs(beats), 0)}` })
+      : t("fitnessEfficiencyTrend", { change: changeText });
 }
 
 // Points over the range's days as dots, each opening its workout, with a least-squares trend line from three of
@@ -1431,15 +1441,31 @@ function renderTechnique(entries) {
 
 // The switch between the output per beat and at a set heart rate, and the heart rates to pick: each 5 bpm step
 // that takes a workout in, with how many it takes.
-function renderEfficiencyHeart(results, bpm) {
+function renderEfficiencyHeart(results, bpm, output, by) {
   const atHeart = view.efficiencyBy === "heart";
+  const atOutput = view.efficiencyBy === "output";
   for (const button of document.querySelectorAll("[data-efficiency-by]")) button.setAttribute("aria-pressed", String(button.dataset.efficiencyBy === view.efficiencyBy));
   // The switch only with the chart: below three workouts there is nothing to switch.
   byId("fitnessEfficiencyBy").hidden = results.length < 3;
   const select = byId("fitnessEfficiencyHeart");
   select.hidden = !atHeart || bpm == null;
-  byId("fitnessEfficiencyNote").hidden = atHeart;
+  byId("fitnessEfficiencyNote").hidden = atHeart || atOutput;
   byId("fitnessAtHeartNote").hidden = !atHeart;
+  byId("fitnessAtOutputNote").hidden = !atOutput;
+  // The outputs to pick, on a 5 W step, each with the workouts it takes in.
+  const outputSelect = byId("fitnessEfficiencyOutput");
+  outputSelect.hidden = !atOutput || output == null;
+  if (output != null) {
+    const outputs = results.map((item) => item.result.output);
+    const unit = by === "power" ? "W" : "m/min";
+    const choices = [];
+    for (let value = Math.max(5, Math.floor(Math.min(...outputs) / 5) * 5); value <= Math.ceil(Math.max(...outputs) / 5) * 5; value += 5) {
+      const count = outputs.filter((item) => Math.abs(item - value) <= value * outputWindow).length;
+      if (count) choices.push(node("option", { value: String(value) }, t("fitnessAtOutputOption", { output: `${value} ${unit}`, count })));
+    }
+    outputSelect.replaceChildren(...choices);
+    outputSelect.value = String(output);
+  }
   if (bpm == null) return;
   const hearts = results.map((item) => item.result.heart);
   const options = [];
@@ -1626,6 +1652,11 @@ export function setupFitness({ onOpen }) {
       render();
     });
   }
+  byId("fitnessEfficiencyOutput").addEventListener("change", (event) => {
+    view.efficiencyOutput = Number(event.target.value);
+    save({ efficiencyOutput: view.efficiencyOutput });
+    render();
+  });
   byId("fitnessEfficiencyHeart").addEventListener("change", (event) => {
     view.efficiencyHeart = Number(event.target.value);
     save({ efficiencyHeart: view.efficiencyHeart });

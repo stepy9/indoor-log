@@ -3,7 +3,7 @@ import { dayKey } from "../diary.js";
 import { decoupling, forSport, heartRateAt, heartRateOf, steps } from "../fitness.js";
 import { valueOn } from "../history.js";
 import { steadyCadence, steadyStartWatts } from "../plan.js";
-import { easedReasons, logPlan, plannedDay, progressionBuild, scoreWorkout, testPart, timeInRange, workoutFromName } from "../training.js";
+import { easedReasons, logPlan, plannedDay, progressionBuild, scoreWorkout, testPart, timeAboveCap, timeInRange, workoutFromName } from "../training.js";
 import { saveDefaults, savedDefaults } from "./preferences.js";
 import { zone } from "./context.js";
 import { excuses } from "./excuse.js";
@@ -118,10 +118,20 @@ export function scoreFor(entry, plan, settings = null) {
 // the watts only from a kept plan: one kept before it held them goes by the workouts before its day, as the plan
 // then did. workouts: the sport's, as nextStep's. Null for a sport without the Training section then, or a workout
 // not steady.
+// An easy ride of another kind (a fartlek's changing rate, a recovery ride) gets only the heart rate cap, zone 2's
+// top, with the time over it.
+const cappedKinds = ["fartlek", "recovery"];
+
 export function steadyTargets(entry, settings, workouts = []) {
-  if (!settings.sports?.[entry.sport]?.plan || workoutKind(entry) !== "steady" || isFtpTest(entry)) return null;
+  const kind = workoutKind(entry);
+  if (!settings.sports?.[entry.sport]?.plan || isFtpTest(entry) || (kind !== "steady" && !cappedKinds.includes(kind))) return null;
   const planned = planLog(entry.sport)[dayKey(entry.startMs, zone)] ?? null;
   const then = planned ? null : dayTargets(settings, entry);
+  if (kind !== "steady") {
+    const cap = (dayTargets(settings, entry) ?? then)?.heart?.[1];
+    const over = cap && entry.records?.heartRate ? timeAboveCap(entry.records.seconds ?? [], heartRateOf(entry), cap) : null;
+    return over ? { heartRate: { cap, over } } : null;
+  }
   if (!planned && !then) return null;
   const heart = planned?.heart ?? then?.heart ?? null;
   const cadence = planned?.cadence ?? steadyCadence[entry.sport] ?? null;
@@ -130,7 +140,9 @@ export function steadyTargets(entry, settings, workouts = []) {
   const { seconds = [] } = entry.records ?? {};
   const shares = (values, range) => (range && values ? timeInRange(seconds, values, range, 180) : null);
   const targets = {
-    heartRate: heart && { range: heart, shares: shares(entry.records?.heartRate ? heartRateOf(entry) : null, heart) },
+    heartRate: heart && { range: heart, shares: shares(entry.records?.heartRate ? heartRateOf(entry) : null, heart),
+      // The time over the range's top, the cap the ride is held under, from the very start.
+      cap: heart[1], over: entry.records?.heartRate ? timeAboveCap(seconds, heartRateOf(entry), heart[1]) : null },
     cadence: cadence && { range: cadence, shares: shares(entry.records?.cadence, cadence) },
     power: watts ? { value: watts } : null,
   };

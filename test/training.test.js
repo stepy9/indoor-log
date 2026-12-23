@@ -444,3 +444,14 @@ test("a steady workout's start is told against the power to start at, not scored
   assert.equal(fast.score, even.score);
   assert.equal(scoreWorkout(facts, planned).parts.some((part) => part.key === "start"), false);
 });
+
+test("timeAboveCap counts the time over the cap, when it was first crossed and the stretches", async () => {
+  const { timeAboveCap } = await import("../src/training.js");
+  const seconds = [0, 1, 2, 3, 4, 5, 30, 31, 32];
+  const hr = [130, 140, 145, 146, 140, 140, 150, 151, 140];
+  const over = timeAboveCap(seconds, hr, 143);
+  assert.equal(over.first, 1);
+  assert.equal(over.seconds, 2 + 10 + 1);
+  assert.deepEqual(over.spans, [[1, 31]]);
+  assert.equal(timeAboveCap(seconds, hr, null), null);
+});

@@ -130,6 +130,24 @@ export function timeInRange(seconds, values, range, skip = 0) {
   return total >= 60 ? { below: times.below / total, inside: times.inside / total, above: times.above / total } : null;
 }
 
+// The time over a heart rate cap, from the start: the seconds over it, the second it was first crossed and the
+// stretches over it [from, to] (gaps of up to 10 s joined); values not above zero left out. null without a cap.
+export function timeAboveCap(seconds, values, cap) {
+  if (!(cap > 0) || !seconds?.length || !values) return null;
+  let total = 0;
+  const spans = [];
+  for (let index = 1; index < seconds.length; index += 1) {
+    if (!(values[index] > cap)) continue;
+    const from = seconds[index - 1];
+    const to = seconds[index];
+    total += Math.min(to - from, 10);
+    const last = spans.at(-1);
+    if (last && from - last[1] <= 10) last[1] = to;
+    else spans.push([from, to]);
+  }
+  return { seconds: total, first: spans[0]?.[0] ?? null, spans };
+}
+
 // The power per stroke a drive workout's efforts aim at: watts over the stroke rate (see technique.js).
 export const driveWattsPerStroke = 5;
 

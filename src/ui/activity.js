@@ -233,7 +233,7 @@ function chart(entry, targets = null) {
     // Alone, the target stays in view even where the workout kept away from it. Two metrics are each centred on
     // their average with the same room either side, so the lines lie over each other and their swings compare;
     // the target is then cut at the chart's edge.
-    const bounds = target && !two ? target.range ?? [target.value, target.value] : [];
+    const bounds = !target || two ? [] : target.range ?? (target.value != null ? [target.value, target.value] : [target.cap].filter(Number.isFinite));
     const ys = points.map((point) => point.y);
     let low = Math.min(...ys, ...bounds);
     let high = Math.max(...ys, ...bounds);
@@ -265,10 +265,19 @@ function chart(entry, targets = null) {
         inverted ? formatDuration(value) : displayNumber(Math.abs(value) < tick / 1000 ? 0 : value, tick < 1 ? 1 : 0));
     }
     const inside = (value) => Math.min(height - pad.bottom, Math.max(pad.top, value));
+    // The stretches over the heart rate cap, shaded red down the chart's height.
+    for (const [from, to] of target?.over?.spans ?? []) {
+      const left = Math.max(pad.left, x(from));
+      const right = Math.min(width - pad.right, x(to));
+      if (right > left) into(back, "rect", { x: left, width: Math.max(1, right - left), y: pad.top, height: height - pad.top - pad.bottom, class: "activity-chart-over" });
+    }
     if (target?.range) {
       const [from, to] = target.range.map((value) => inside(y(value)));
       if (from !== to) into(back, "rect", { x: pad.left, width: width - pad.left - pad.right, y: Math.min(from, to), height: Math.abs(from - to), class: "activity-chart-target" });
-    } else if (target && inside(y(target.value)) === y(target.value)) {
+    } else if (target && target.value == null && Number.isFinite(target.cap) && inside(y(target.cap)) === y(target.cap)) {
+      // An easy ride without a band: the cap as a line.
+      into(back, "line", { x1: pad.left, x2: width - pad.right, y1: y(target.cap), y2: y(target.cap), class: "activity-chart-target-line" });
+    } else if (target && target.value != null && inside(y(target.value)) === y(target.value)) {
       into(back, "line", { x1: pad.left, x2: width - pad.right, y1: y(target.value), y2: y(target.value), class: "activity-chart-target-line" });
     }
     into(lines, "path", { d: points.map((point, at) => `${at ? "L" : "M"}${x(point.x).toFixed(1)},${y(point.y).toFixed(1)}`).join(""), class: "activity-chart-line", style: `stroke: ${color}` });
@@ -362,11 +371,16 @@ function chart(entry, targets = null) {
 
 // The plan's target under the chart: "Plan 128–142 bpm · in it 78 % · below 15 % · above 7 %".
 function targetText(target, metric, sport) {
+  const { over } = target;
+  const overText = over && (over.seconds >= 5
+    ? t("activityOverCap", { cap: target.cap, time: formatDuration(over.seconds), first: formatDuration(over.first) })
+    : t("activityUnderCap", { cap: target.cap }));
+  if (!target.range && target.value == null) return overText;
   if (!target.range) return t("activityTargetStart", { value: metricText(target.value, metric, sport) });
   const range = `${target.range.join("–")} ${metric === "heartRate" ? "bpm" : cadenceUnit(sport)}`;
   const percent = (share) => `${Math.round(share * 100)} %`;
   const { shares } = target;
-  return [t("activityTarget", { range }), shares && t("activityTargetShares", { inside: percent(shares.inside), below: percent(shares.below), above: percent(shares.above) })].filter(Boolean).join(" · ");
+  return [t("activityTarget", { range }), shares && t("activityTargetShares", { inside: percent(shares.inside), below: percent(shares.below), above: percent(shares.above) }), overText].filter(Boolean).join(" · ");
 }
 
 // The metres a stroke carried the boat on average: the distance over the strokes (stroke rate × time). Rowing only.
