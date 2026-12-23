@@ -133,7 +133,7 @@ export function plannedTip(plan, sport, type, title) {
     if (plan.startWatts) parts.push({ label: t("planTipStart"), value: `~${plan.startWatts} W`, color: "var(--compare-2)" });
     if (plan.cadence) parts.push({ label: t("planTipCadence"), value: `${plan.cadence[0]}–${plan.cadence[1]} ${sport === "rowing" ? "SPM" : "RPM"}` });
     // On the rower the watts and the rate go together: a strong stroke at a low rate, not a faster one.
-    if (sport === "rowing" && plan.cadence) parts.push({ label: t("planTipStroke"), value: t("planTipStrokeText") });
+    if (sport === "rowing" && plan.cadence) parts.push({ label: t("planTipStroke"), value: t("planTipStrokeText"), note: true });
     if (plan.levels?.steady != null) parts.push({ label: t("planTipLevel"), value: level(plan.levels.steady) });
   } else if (type === "intervals") {
     const { repeats, minutes, rest, watts } = plan.intervals;
@@ -182,13 +182,20 @@ export function plannedGuide(plan, sport, type) {
   if (!tip) return null;
   const box = Object.assign(document.createElement("div"), { className: "plan-guide" });
   if (tip.detail) box.append(Object.assign(document.createElement("p"), { className: "field-note", textContent: tip.detail }));
-  for (const { label, value, color } of tip.parts) {
+  // A part that is advice rather than a value goes under the rows, at the card's width.
+  const notes = [];
+  for (const { label, value, color, note } of tip.parts) {
+    if (note) {
+      notes.push(Object.assign(document.createElement("p"), { className: "field-note plan-guide-note", textContent: `${label}: ${value}` }));
+      continue;
+    }
     const row = Object.assign(document.createElement("div"), { className: "diary-tooltip-row" });
     const swatch = Object.assign(document.createElement("i"), { className: "compare-swatch" });
     if (color) swatch.style.background = color;
     row.append(swatch, Object.assign(document.createElement("span"), { textContent: label }), Object.assign(document.createElement("strong"), { textContent: value ?? "" }));
     box.append(row);
   }
+  box.append(...notes);
   return box;
 }
 

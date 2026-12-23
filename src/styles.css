@@ -1800,7 +1800,7 @@ input.is-invalid[aria-invalid="true"], input.is-invalid[aria-invalid="true"]:foc
 .workout-link { color: inherit; text-decoration: none; }
 .workout-link::after { content: " ↗"; color: var(--muted); font-size: 0.85em; }
 .workout-link:hover, .workout-link:focus-visible { text-decoration: underline; }
-.plan-guide { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; max-width: 360px; font-variant-numeric: tabular-nums; }
+.plan-guide { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; font-variant-numeric: tabular-nums; }
 .training-today-title + .workout-profile { max-width: 360px; height: 8px; }
 
 /* Phones: Compare holds two activities, so its tables fit: the cells wrap (a long "main benefit" no longer widens the
@@ -2019,7 +2019,7 @@ body.is-exercises-page .app-nav button[aria-pressed="true"]:not(.app-nav-exercis
 .training-today-later .field-note { margin: 0; }
 .training-today-done .link-button { font-weight: 400; margin-left: 8px; }
 @media (min-width: 901px) {
-  .training-today-body:not(.is-single) { grid-template-columns: minmax(0, 1.4fr) minmax(280px, 1fr); }
+  .training-today-body:not(.is-single) { grid-template-columns: minmax(360px, 1fr) minmax(280px, 1.5fr); }
   .training-today-side { padding-left: 24px; border-left: 1px solid var(--line); }
   .training-today-side .training-today-extra:first-child { padding-top: 0; border-top: 0; }
 }
@@ -2488,3 +2488,5 @@ svg[hidden] { display: none; }
 
 #fitnessEfficiencyDropped { cursor: help; text-decoration: underline dotted; text-underline-offset: 3px; justify-self: start; width: fit-content; }
 .activity-heart-bad { margin: 0; color: var(--danger); }
+.plan-guide-note { margin: 4px 0 0; max-width: 60ch; }
+.plan-guide > .diary-tooltip-row { max-width: 360px; }
