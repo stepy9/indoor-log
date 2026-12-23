@@ -118,8 +118,8 @@ export function scoreFor(entry, plan, settings = null) {
 // the watts only from a kept plan: one kept before it held them goes by the workouts before its day, as the plan
 // then did. workouts: the sport's, as nextStep's. Null for a sport without the Training section then, or a workout
 // not steady.
-// An easy ride of another kind (a fartlek's changing rate, a recovery ride) gets only the heart rate cap, zone 2's
-// top, with the time over it.
+// An easy ride of another kind (a fartlek's changing rate, a recovery ride) gets only the heart rate's zone 2 band,
+// with the time over its top, the cap.
 const cappedKinds = ["fartlek", "recovery"];
 
 export function steadyTargets(entry, settings, workouts = []) {
@@ -128,9 +128,11 @@ export function steadyTargets(entry, settings, workouts = []) {
   const planned = planLog(entry.sport)[dayKey(entry.startMs, zone)] ?? null;
   const then = planned ? null : dayTargets(settings, entry);
   if (kind !== "steady") {
-    const cap = (dayTargets(settings, entry) ?? then)?.heart?.[1];
-    const over = cap && entry.records?.heartRate ? timeAboveCap(entry.records.seconds ?? [], heartRateOf(entry), cap) : null;
-    return over ? { heartRate: { cap, over } } : null;
+    const heart = dayTargets(settings, entry)?.heart;
+    if (!heart || !entry.records?.heartRate) return null;
+    const seconds = entry.records.seconds ?? [];
+    const values = heartRateOf(entry);
+    return { heartRate: { range: heart, shares: timeInRange(seconds, values, heart, 180), cap: heart[1], over: timeAboveCap(seconds, values, heart[1]) } };
   }
   if (!planned && !then) return null;
   const heart = planned?.heart ?? then?.heart ?? null;

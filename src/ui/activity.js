@@ -267,11 +267,12 @@ function chart(entry, targets = null) {
         inverted ? formatDuration(value) : displayNumber(Math.abs(value) < tick / 1000 ? 0 : value, tick < 1 ? 1 : 0));
     }
     const inside = (value) => Math.min(height - pad.bottom, Math.max(pad.top, value));
-    // The stretches over the heart rate cap, shaded red down the chart's height.
+    // The stretches over the heart rate cap, shaded above it only, so the band below stays clear.
+    const capY = Number.isFinite(target?.cap) ? inside(y(target.cap)) : height - pad.bottom;
     for (const [from, to] of target?.over?.spans ?? []) {
       const left = Math.max(pad.left, x(from));
       const right = Math.min(width - pad.right, x(to));
-      if (right > left) into(back, "rect", { x: left, width: Math.max(1, right - left), y: pad.top, height: height - pad.top - pad.bottom, class: "activity-chart-over" });
+      if (right > left) into(back, "rect", { x: left, width: Math.max(1, right - left), y: pad.top, height: Math.max(0, capY - pad.top), class: "activity-chart-over" });
     }
     if (target?.range) {
       const [from, to] = target.range.map((value) => inside(y(value)));
