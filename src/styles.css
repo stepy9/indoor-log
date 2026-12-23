@@ -2480,3 +2480,6 @@ svg[hidden] { display: none; }
 ::-webkit-scrollbar-thumb { background: var(--chart-subtle); border-radius: 999px; border: 3px solid transparent; background-clip: padding-box; }
 ::-webkit-scrollbar-thumb:hover { background-color: var(--muted); }
 ::-webkit-scrollbar-corner { background: transparent; }
+
+/* The analysis' short tables (power curve, records) grow to their rows instead of scrolling a row or two. */
+.laps-scroll:has(> :is(#fitnessCurveTable, #fitnessRecords, #fitnessRecordTimes)) { max-height: none; }
