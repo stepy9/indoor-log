@@ -2115,6 +2115,7 @@ body.is-exercises-page .app-nav button[aria-pressed="true"]:not(.app-nav-exercis
 .activity-chart-target { fill: var(--success); opacity: .16; }
 .activity-chart-over { fill: var(--danger); opacity: .12; }
 .activity-chart-target-line { stroke: var(--success); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.activity-chart-cap-label { fill: var(--success); font-size: 11px; font-weight: 600; paint-order: stroke; stroke: var(--surface, var(--bg)); stroke-width: 3px; }
 .activity-chart-note { margin: 6px 0 0; color: var(--muted); font-size: var(--fs-base); font-variant-numeric: tabular-nums; }
 .activity-chart-split { stroke: var(--accent); stroke-width: 1.2; stroke-dasharray: 4 3; opacity: .85; }
 .activity-chart-band.is-warmup { fill: #f2c230; } .activity-chart-split.is-warmup { stroke: #f2c230; }

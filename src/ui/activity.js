@@ -223,6 +223,8 @@ function chart(entry, targets = null) {
   }
   // Each metric with its own scale, as the body chart has them: the first on the left with the grid, the second on
   // the right, the labels in the line's colour.
+  // The cap's names, drawn over the lines once they are all in.
+  const capLabels = [];
   const layers = picked.map((metric, index) => {
     const points = smooth(metric);
     if (points.length < 2) return null;
@@ -275,8 +277,9 @@ function chart(entry, targets = null) {
       const [from, to] = target.range.map((value) => inside(y(value)));
       if (from !== to) into(back, "rect", { x: pad.left, width: width - pad.left - pad.right, y: Math.min(from, to), height: Math.abs(from - to), class: "activity-chart-target" });
     } else if (target && target.value == null && Number.isFinite(target.cap) && inside(y(target.cap)) === y(target.cap)) {
-      // An easy ride without a band: the cap as a line.
+      // An easy ride without a band: the cap as a line, named at its right end so it is not taken for the average.
       into(back, "line", { x1: pad.left, x2: width - pad.right, y1: y(target.cap), y2: y(target.cap), class: "activity-chart-target-line" });
+      capLabels.push([{ x: width - pad.right - 4, y: y(target.cap) - 5, class: "activity-chart-cap-label", "text-anchor": "end" }, t("activityCapLabel", { cap: target.cap })]);
     } else if (target && target.value != null && inside(y(target.value)) === y(target.value)) {
       into(back, "line", { x1: pad.left, x2: width - pad.right, y1: y(target.value), y2: y(target.value), class: "activity-chart-target-line" });
     }
@@ -293,6 +296,7 @@ function chart(entry, targets = null) {
     return { metric, points, y, color, target };
   }).filter(Boolean);
   if (!layers.length) return null;
+  for (const [attributes, text] of capLabels) add("text", attributes, text);
   const step = end > 3600 ? 900 : end > 1200 ? 300 : 60;
   for (let second = (Math.floor(start / step) + 1) * step; second < end; second += step) {
     add("text", { x: x(second), y: height - 6, class: "activity-chart-label", "text-anchor": "middle" }, formatDuration(second));
