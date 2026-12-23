@@ -721,7 +721,8 @@ export function strengthBlock(today, { type = null, taper = null } = {}) {
   const session = strengthSession(level.steps);
   const block = element("div", "warmup-block strength-block");
   const head = element("div", "warmup-head");
-  const button = element("button", "outline-button warmup-button", t("strengthStart", { minutes: session.minutes }));
+  // Under its heading, the button says only what it does, not the name again.
+  const button = element("button", "outline-button warmup-button", t("startMinutes", { minutes: session.minutes }));
   button.type = "button";
   // After a break the dose comes down, and says so.
   const note = [t("strengthNote", { done: state.done, of: 2 }), ...(level.eased ? [t("strengthEased", { steps: level.eased })] : [])].join(" ");

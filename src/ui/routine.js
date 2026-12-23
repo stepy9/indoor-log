@@ -601,7 +601,7 @@ export function drillsBlock(day = todayKey(zone)) {
   const set = buildRoutine({ style: "drills" });
   const block = element("div", "warmup-block");
   const head = element("div", "warmup-head");
-  head.append(button("outline-button warmup-button", t("drillsStart", { minutes: set.minutes }), () => playSet(set, day)), element("span", "field-note warmup-note", t("drillsNote")));
+  head.append(button("outline-button warmup-button", t("startMinutes", { minutes: set.minutes }), () => playSet(set, day)), element("span", "field-note warmup-note", t("drillsNote")));
   block.append(head);
   return block;
 }
