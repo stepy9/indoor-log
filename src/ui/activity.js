@@ -275,7 +275,8 @@ function chart(entry, targets = null) {
     // The average as a dashed line in the line's colour with its value at the left end, over the line or under it.
     if (Number.isFinite(mean)) {
       into(lines, "line", { x1: pad.left, x2: width - pad.right, y1: y(mean), y2: y(mean), class: "activity-chart-average-line", style: `stroke: ${color}` });
-      const text = metric === "cadence" ? valueText(mean, cadenceUnit(entry.sport), 0) : metricText(mean, metric, entry.sport);
+      // The cadence's few strokes a minute with a decimal, so the value says where its line lies (20,3, not 20).
+      const text = metric === "cadence" ? valueText(mean, cadenceUnit(entry.sport), 1) : metricText(mean, metric, entry.sport);
       const above = y(mean) - pad.top > 18 && !right;
       averages.push({ y: above ? y(mean) - 6 : y(mean) + 15, color, text: `Ø ${text}` });
     }
