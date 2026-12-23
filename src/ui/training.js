@@ -567,7 +567,10 @@ function todayCard(result, scored, fatigue, entries, settings) {
   extra(t("routineTitle"), routineBlock(now, { recovery: excused[now]?.reason === "illness" ? { reason: "ill", minutes: 10 } : unwellToday ? null : recoveryNeed(loadHistory(entries, settings, zone, now), now, feelLog()[now] || null) }));
   if (result.plan.minimal && showing && !done && !showing.type.startsWith("ftpTest")) {
     const minimal = result.plan.kinomap?.minimal;
-    extra(t("trainingLeast"), node("p", { class: "field-note" }, t("planMinimalShort", { minutes: result.plan.minimal.minutes }) + (minimal ? ` ${t("planKinomap", { name: minimal })}.` : "")));
+    // Under the day's ride, as the least of it, rather than among the extras beside.
+    const least = node("div", { class: "training-today-extra training-today-least" });
+    least.append(node("span", { class: "training-today-extra-title" }, t("trainingLeast")), node("p", { class: "field-note" }, t("planMinimalShort", { minutes: result.plan.minimal.minutes }) + (minimal ? ` ${t("planKinomap", { name: minimal })}.` : "")));
+    main.append(least);
   }
   const body = node("div", { class: `training-today-body${side.children.length ? "" : " is-single"}` });
   body.append(main, ...(side.children.length ? [side] : []));
