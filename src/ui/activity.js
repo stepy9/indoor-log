@@ -42,10 +42,12 @@ const longDate = (ms) => new Intl.DateTimeFormat(locale(), {
 
 
 // The metrics the activity has data for, in the order the chart offers them.
-const metricsOf = (entry) => ["power", "pace", "heartRate", "cadence", "stroke"].filter((metric) => {
+const metricsOf = (entry) => ["power", "pace", "heartRate", "cadence", "stroke", "push"].filter((metric) => {
   const has = (field) => (entry.records?.[field] ?? []).some((value) => Number.isFinite(value) && value > 0);
   // The stroke's length from the speed and the stroke rate, rowing only.
   if (metric === "stroke") return entry.sport === "rowing" && has("speed") && has("cadence");
+  // The power per stroke from the power and the stroke rate, rowing only.
+  if (metric === "push") return entry.sport === "rowing" && has("power") && has("cadence");
   return has({ power: "power", pace: "speed", heartRate: "heartRate", cadence: "cadence" }[metric]);
 });
 
@@ -124,6 +126,7 @@ function warmupEnd(entry) {
 // 3 minutes (as the time in the plan's band is), the others over the whole workout.
 function averageOf(entry, metric) {
   if (metric === "stroke") return strokeLength(entry);
+  if (metric === "push") return powerPerStroke(entry.summary.avgPower, entry.summary.avgCadence);
   if (metric === "pace") return paceFrom(entry.summary.timerSeconds > 0 ? entry.summary.distance / entry.summary.timerSeconds : null, entry.sport);
   const end = entry.records.seconds.at(-1) || 0;
   const from = metric === "heartRate" && end > 360 ? 180 : 0;

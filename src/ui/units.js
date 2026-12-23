@@ -26,6 +26,7 @@ export function metricText(value, metric, sport) {
   if (!Number.isFinite(value)) return "—";
   if (metric === "pace") return paceText(value, sport);
   if (metric === "stroke") return `${displayNumber(value, 2)} m`;
+  if (metric === "push") return `${displayNumber(value, 1)} ${t("lapPowerPerStroke")}`;
   return valueText(value, { power: "W", heartRate: "bpm", cadence: cadenceUnit(sport) }[metric]);
 }
 
@@ -40,5 +41,5 @@ export const kindColor = (kind) => (workoutKinds.includes(kind) ? `var(--kind-${
 
 export function metricLabel(metric, sport) {
   if (metric === "pace") return t(sport === "cycling" ? "lapSpeed" : "lapPace");
-  return t({ power: "lapPower", heartRate: "lapHeartRate", cadence: "lapCadence", stroke: "compareStroke" }[metric]);
+  return t({ power: "lapPower", heartRate: "lapHeartRate", cadence: "lapCadence", stroke: "compareStroke", push: "lapPowerPerStroke" }[metric]);
 }
