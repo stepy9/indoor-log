@@ -1317,7 +1317,7 @@ function renderEfficiency(entries) {
   const unit = atHeart ? outputUnit : atOutput ? "bpm" : `${outputUnit} ${t("fitnessPerBeat")}`;
   const actual = (point) => atHeart ? ` (${t("fitnessAtHeartActual", { bpm: Math.round(point.heart) })})`
     : atOutput ? ` (${t("fitnessAtOutputActual", { output: `${displayNumber(point.output, by === "power" ? 0 : 1)} ${outputUnit}` })})` : "";
-  const trend = trendChart(chart, points, (point, digits) => `${dayText(dayKey(point.ms, zone))} · ${point.entry.name ?? ""}: ${displayNumber(point.value, atOutput ? 0 : digits)} ${unit}${actual(point)}`);
+  const trend = trendChart(chart, points, (point, digits) => `${dayText(dayKey(point.ms, zone))} · ${point.entry.name ?? ""}: ${displayNumber(point.value, digits)} ${unit}${actual(point)}`);
   if (!trend) return;
   const change = ((trend.to - trend.from) / trend.from) * 100;
   const changeText = `${change >= 0 ? "+" : ""}${displayNumber(change, 1)}`;
@@ -1386,7 +1386,8 @@ function trendChart(chart, points, label, seriesOf = null) {
   }
   for (const point of points) {
     const dot = node("circle", { cx: xFor(point.ms), cy: yFor(point.value), r: 4, class: `fitness-curve-dot${seriesClass(point)}` });
-    dot.dataset.tip = label(point, digits);
+    // A decimal more than the axis, so dots near each other tell apart.
+    dot.dataset.tip = label(point, digits + 1);
     dot.addEventListener("click", () => openActivity(point.entry));
     children.push(dot);
   }
