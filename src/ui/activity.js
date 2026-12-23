@@ -205,10 +205,7 @@ function chart(entry, targets = null) {
   const back = svgNode("g");
   const grid = svgNode("g");
   const lines = svgNode("g");
-  // The averages' values over every line, so a line never runs across them.
-  const notes = svgNode("g");
-  svg.append(back, grid, lines, notes);
-  const averages = [];
+  svg.append(back, grid, lines);
   const into = (group, tag, attributes, text) => group.appendChild(svgNode(tag, attributes, text));
   // Interval laps as the converter's chart shows them: a band along the top coloured by the lap's type
   // and a dashed line where each one starts. A steady row's distance laps are left out.
@@ -259,8 +256,11 @@ function chart(entry, targets = null) {
     const rough = (high - low) / 4;
     const power = 10 ** Math.floor(Math.log10(rough));
     const tick = [1, 2, 5, 10].map((factor) => factor * power).find((candidate) => candidate >= rough);
+    // The average's value goes on the axis at its line, in place of a round value too near it.
+    const meanY = Number.isFinite(mean) ? y(mean) : null;
     for (let value = Math.ceil(low / tick) * tick; value <= high; value += tick) {
       if (!right) into(grid, "line", { x1: pad.left, x2: width - pad.right, y1: y(value), y2: y(value), class: "activity-chart-grid" });
+      if (meanY != null && Math.abs(y(value) - meanY) < 14) continue;
       into(grid, "text", { x: right ? width - pad.right + 6 : pad.left - 6, y: y(value) + 4, class: "activity-chart-label", "text-anchor": right ? "start" : "end", ...(two ? { style: `fill: ${color}` } : {}) },
         inverted ? formatDuration(value) : displayNumber(Math.abs(value) < tick / 1000 ? 0 : value, tick < 1 ? 1 : 0));
     }
@@ -272,25 +272,18 @@ function chart(entry, targets = null) {
       into(back, "line", { x1: pad.left, x2: width - pad.right, y1: y(target.value), y2: y(target.value), class: "activity-chart-target-line" });
     }
     into(lines, "path", { d: points.map((point, at) => `${at ? "L" : "M"}${x(point.x).toFixed(1)},${y(point.y).toFixed(1)}`).join(""), class: "activity-chart-line", style: `stroke: ${color}` });
-    // The average as a dashed line in the line's colour with its value at the left end, over the line or under it.
-    if (Number.isFinite(mean)) {
-      into(lines, "line", { x1: pad.left, x2: width - pad.right, y1: y(mean), y2: y(mean), class: "activity-chart-average-line", style: `stroke: ${color}` });
-      // The cadence's few strokes a minute with a decimal, so the value says where its line lies (20,3, not 20).
-      const text = metric === "cadence" ? valueText(mean, cadenceUnit(entry.sport), 1) : metricText(mean, metric, entry.sport);
-      const above = y(mean) - pad.top > 18 && !right;
-      averages.push({ y: above ? y(mean) - 6 : y(mean) + 15, color, text: `Ø ${text}` });
+    // The average as a dashed line in the line's colour, its value outside the chart on the line's own axis, bold;
+    // without the unit, as the axis has none either. The cadence with a decimal, so the value says where its line
+    // lies (20,3, not 20).
+    if (meanY != null) {
+      into(lines, "line", { x1: pad.left, x2: width - pad.right, y1: meanY, y2: meanY, class: "activity-chart-average-line", style: `stroke: ${color}` });
+      const digits = { cadence: 1, stroke: 2, push: 1 }[metric] ?? 0;
+      const text = inverted ? formatDuration(mean) : displayNumber(mean, digits);
+      into(grid, "text", { x: right ? width - pad.right + 6 : pad.left - 6, y: Math.min(height - pad.bottom, Math.max(pad.top + 8, meanY + 4)), class: "activity-chart-average-label", "text-anchor": right ? "start" : "end", style: `fill: ${color}` }, `Ø ${text}`);
     }
     return { metric, points, y, color, target };
   }).filter(Boolean);
   if (!layers.length) return null;
-  // Two averages' values never on top of each other: the lower one moved down until they stand a line apart.
-  averages.sort((a, b) => a.y - b.y);
-  if (averages.length === 2 && averages[1].y - averages[0].y < 16) {
-    averages[1].y = averages[0].y + 16;
-    if (averages[1].y > height - pad.bottom - 2) averages[0].y = (averages[1].y = height - pad.bottom - 2) - 16;
-  }
-  // At the left, just inside the axis.
-  for (const label of averages) into(notes, "text", { x: pad.left + 6, y: label.y, class: "activity-chart-average-label", "text-anchor": "start", style: `fill: ${label.color}` }, label.text);
   const step = end > 3600 ? 900 : end > 1200 ? 300 : 60;
   for (let second = (Math.floor(start / step) + 1) * step; second < end; second += step) {
     add("text", { x: x(second), y: height - 6, class: "activity-chart-label", "text-anchor": "middle" }, formatDuration(second));
