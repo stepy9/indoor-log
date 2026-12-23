@@ -9,7 +9,7 @@ import { addDays, dayKey, weekNumber } from "../diary.js";
 import { regularity } from "../regularity.js";
 import { ftpOn, ftpSourceOn, loadHistory, recoveryNeed } from "../fitness.js";
 import { adherenceShare, dayStreak, fatigueByFeel, ftpFromTest, periodSummary, kinomapActivityLink, kinomapLink, kinomapVideoIdFrom, kinomapVideoLink, workoutFromName, routeSuggestions, workoutSuggestions, weekRecap, weekScore, lastMondays, longestMinutesByWeek, weekAdherence, zoneTwoTrend, healthReasons } from "../training.js";
-import { drawPlanCard, kindWeeks, longestWeeks, plannedGuide, plannedName, plannedShort, plannedSteps, plannedText, scoreBadge, weekDistance } from "./diary.js";
+import { drawAtWidth, drawPlanCard, kindWeeks, longestWeeks, plannedGuide, plannedName, plannedShort, plannedSteps, plannedText, scoreBadge, weekDistance } from "./diary.js";
 import { lastFtpTyped, planNotes, trainingPlan } from "./fitness.js";
 import { anyTraining, hasTraining, planLog, planStart, scoreFor, zoneTwoWatts } from "./score.js";
 import { addFtpRecord, currentFtp, dismiss, dismissed, kinomapIds, openSettings, ownPlans, routeVideos, setRouteVideo, settingsFor } from "./settings.js";
@@ -762,9 +762,8 @@ function drawWeek(week, { result, scored, sport, last, log, workouts }) {
     list.append(recapLine(scored, log, lastMondays(todayKey(zone), 2)[0]), last.list);
     body.append(list, side);
     week.replaceChildren(head(), body);
-    const width = Math.max(240, Math.round(side.getBoundingClientRect().width) || 320);
     const lastWeekDay = addDays(todayKey(zone), -7);
-    side.append(weekDistance(kmByKindByWeek(result.workouts, plan, lastWeekDay, 1, log, planStart(sport))[0].parts, width, t("summaryLast")), longestWeeks(longestByWeek(result.workouts, lastWeekDay), width, String(weekNumber(lastWeekDay))), kindWeeks(kmByKindByWeek(result.workouts, plan, lastWeekDay, 8, log, planStart(sport)), width, String(weekNumber(lastWeekDay))));
+    drawAtWidth(side, (width) => [weekDistance(kmByKindByWeek(result.workouts, plan, lastWeekDay, 1, log, planStart(sport))[0].parts, width, t("summaryLast")), longestWeeks(longestByWeek(result.workouts, lastWeekDay), width, String(weekNumber(lastWeekDay))), kindWeeks(kmByKindByWeek(result.workouts, plan, lastWeekDay, 8, log, planStart(sport)), width, String(weekNumber(lastWeekDay)))]);
     return;
   }
   if (view.week === "next") {

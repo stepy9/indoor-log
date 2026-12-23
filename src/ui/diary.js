@@ -318,8 +318,6 @@ export function drawPlanCard(card, result, { scores = null, withNextStep = false
   const body = Object.assign(document.createElement("div"), { className: "diary-plan-body" });
   body.append(list, side);
   card.replaceChildren(head, body, infoHint(`${t("planInfo")}\n${t(chosenDays ? "planDaysChosen" : "planDaysAuto")}`));
-  // Drawn at the column's own width, so the text keeps its size.
-  const width = Math.max(240, Math.round(side.getBoundingClientRect().width) || 320);
   // Each ridden workout by the kind its day's plan meant, as in the weeks before.
   const log = planLog(sport);
   const start = planStart(sport);
@@ -327,7 +325,9 @@ export function drawPlanCard(card, result, { scores = null, withNextStep = false
   // The weeks before by kind, the week shown last with what is still planned of it.
   const weeks = kmByKindByWeek(result.workouts ?? [], plan, checklist[0]?.day ?? today, 8, log, start);
   weeks[weeks.length - 1] = { ...weeks.at(-1), parts };
-  side.append(weekBar(parts, km, width, weekTitle), longestChart(longest, plan.long.fromKm, km, width, { label: longestLabel, note: longestNote }), kindWeeksChart(weeks, km, width, longestLabel));
+  // Drawn at the column's own width, so the text keeps its size: again once the width is known or changes (the card
+  // drawn while its page was hidden measured nothing, and its charts stretched to twice the size).
+  drawAtWidth(side, (width) => [weekBar(parts, km, width, weekTitle), longestChart(longest, plan.long.fromKm, km, width, { label: longestLabel, note: longestNote }), kindWeeksChart(weeks, km, width, longestLabel)]);
 }
 
 // The week's distance bar alone, for a week drawn without drawPlanCard: done and still planned.
@@ -399,6 +399,20 @@ function kindWeeksChart(weeks, km, width, label = t("planThisWeek")) {
   head.append(Object.assign(document.createElement("span"), { className: "field-label", textContent: t("planKindsTitle") }));
   box.append(head, chart);
   return box;
+}
+
+// Fills box with draw(width)'s nodes at the box's own width, and again whenever that width changes.
+export function drawAtWidth(box, draw) {
+  let drawn = null;
+  const fill = () => {
+    const measured = Math.round(box.getBoundingClientRect().width);
+    const width = Math.max(240, measured || 320);
+    if (drawn != null && Math.abs(width - drawn) < 8) return;
+    drawn = width;
+    box.replaceChildren(...draw(width));
+  };
+  fill();
+  new ResizeObserver(() => { if (box.isConnected) fill(); }).observe(box);
 }
 
 export function longestWeeks(weeks, width, label) {
