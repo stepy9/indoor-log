@@ -61,8 +61,10 @@ export function benefitText(benefit) {
 function tiles(entry, settings) {
   const { summary, sport } = entry;
   const max = forSport(settings, sport, entry.startMs).maxHeartRate;
-  const benefit = primaryBenefit(entry, settings);
-  const effect = aerobicEffect(entry, settings);
+  // The heart rate shown as recorded; the benefit and the load without it when it was read wrong.
+  const counted = entry.heartRateBad ? withoutHeartRate(entry) : entry;
+  const benefit = primaryBenefit(counted, settings);
+  const effect = aerobicEffect(counted, settings);
   const feelFaces = { 0: "😫", 25: "🙁", 50: "😐", 75: "🙂", 100: "😄" };
   // Average and maximum together, "86 / 121 W": either alone when the other is missing.
   const pair = (low, high, suffix, digits = 0) => {
@@ -86,7 +88,7 @@ function tiles(entry, settings) {
       strokeLength(entry) && powerPerStroke(summary.avgPower, summary.avgCadence) != null ? `${displayNumber(powerPerStroke(summary.avgPower, summary.avgCadence), 1)} ${t("lapPowerPerStroke")}` : null],
     [t("compareCalories"), valueText(summary.calories, "kcal")],
     [t("compareWork"), valueText(workKilojoules(entry), "kJ")],
-    [t("activityLoad"), loadText(entry, settings)],
+    [t("activityLoad"), loadText(counted, settings)],
     [t("compareBenefit"), benefit ? t(`benefit_${benefit.benefit}`) : effect ? `TE ${displayNumber(effect.value, 1)}` : null,
       // The group only when the name does not say it already (benefitText adds it in brackets then).
       [benefit && benefitText(benefit.benefit) !== t(`benefit_${benefit.benefit}`) ? t(`benefitGroup_${benefitGroup[benefit.benefit]}`) : null,

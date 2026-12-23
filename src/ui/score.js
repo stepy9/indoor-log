@@ -135,7 +135,8 @@ export function steadyTargets(entry, settings, workouts = []) {
     return { heartRate: { range: heart, shares: timeInRange(seconds, values, heart, 180), cap: heart[1], over: timeAboveCap(seconds, values, heart[1]) } };
   }
   if (!planned && !then) return null;
-  const heart = planned?.heart ?? then?.heart ?? null;
+  // No heart rate band for one without its heart rate (read wrong).
+  const heart = entry.records?.heartRate ? planned?.heart ?? then?.heart ?? null : null;
   const cadence = planned?.cadence ?? steadyCadence[entry.sport] ?? null;
   const day = dayKey(entry.startMs, zone);
   const watts = !planned ? null : "watts" in planned ? planned.watts : steadyStartWatts(workouts.filter((workout) => workout.day < day), planned.heart, day);

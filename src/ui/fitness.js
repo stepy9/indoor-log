@@ -269,8 +269,12 @@ export function lastFtpTyped(settings, sport) {
 export function steadyGuide(plan, sport) {
   const parts = [];
   if (plan.steadyHeartRate) parts.push(t("planHeart", { from: plan.steadyHeartRate[0], to: plan.steadyHeartRate[1] }));
-  if (plan.startWatts) parts.push(t("planStartWatts", { watts: plan.startWatts }));
-  if (plan.cadence) parts.push(`${plan.cadence[0]}–${plan.cadence[1]} ${sport === "rowing" ? "SPM" : "RPM"}`);
+  // The power and the cadence go together: the watts held at a low stroke rate is a strong stroke. On the rower
+  // the hint says so, as the pace (and so the watts) comes as easily from a faster rate of weak strokes.
+  const rate = plan.cadence ? `${plan.cadence[0]}–${plan.cadence[1]} ${sport === "rowing" ? "SPM" : "RPM"}` : null;
+  if (plan.startWatts && rate) parts.push(t("planStartAt", { watts: plan.startWatts, rate }) + (sport === "rowing" ? t("planStrongStroke") : ""));
+  else if (plan.startWatts) parts.push(t("planStartWatts", { watts: plan.startWatts }));
+  else if (rate) parts.push(rate);
   const level = plan.levels?.steady;
   if (level != null) parts.push(t("planLevel", { level }));
   return parts.map((part) => ` · ${part}`).join("");

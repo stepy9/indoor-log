@@ -132,6 +132,8 @@ export function plannedTip(plan, sport, type, title) {
     if (plan.steadyHeartRate) parts.push({ label: t("planTipHeart"), value: `${plan.steadyHeartRate[0]}–${plan.steadyHeartRate[1]}`, color: "var(--compare-3)" });
     if (plan.startWatts) parts.push({ label: t("planTipStart"), value: `~${plan.startWatts} W`, color: "var(--compare-2)" });
     if (plan.cadence) parts.push({ label: t("planTipCadence"), value: `${plan.cadence[0]}–${plan.cadence[1]} ${sport === "rowing" ? "SPM" : "RPM"}` });
+    // On the rower the watts and the rate go together: a strong stroke at a low rate, not a faster one.
+    if (sport === "rowing" && plan.cadence) parts.push({ label: t("planTipStroke"), value: t("planTipStrokeText") });
     if (plan.levels?.steady != null) parts.push({ label: t("planTipLevel"), value: level(plan.levels.steady) });
   } else if (type === "intervals") {
     const { repeats, minutes, rest, watts } = plan.intervals;
